@@ -1,0 +1,455 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Clock,
+  Flame,
+  Pause,
+  Play,
+  Plus,
+  SkipForward,
+  Sparkles,
+  Vote
+} from 'lucide-react';
+import { CHAOS_EVENTS, ROUND_MODIFIERS } from '../../engine/constants';
+import type { UITranslations } from '../../i18n/translations';
+import { hapticService } from '../../services/haptics';
+import { soundService } from '../../services/audio';
+import type { GameSession, LanguageCode } from '../../types/game';
+
+interface ClueAndDiscussionPhaseProps {
+  t: UITranslations;
+  language: LanguageCode;
+  session: GameSession;
+  onAdvanceSpeaker: () => void;
+  onStartVoting: () => void;
+  onAddDrawingStroke: (
+    playerId: string,
+    points: Array<{ x: number; y: number }>,
+    color: string
+  ) => void;
+}
+
+const STROKE_COLORS = ['#00E5FF', '#FFB800', '#FF2E54', '#26DE81', '#F5F7FF', '#A29BFE'];
+
+export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
+  t,
+  language,
+  session,
+  onAdvanceSpeaker,
+  onStartVoting,
+  onAddDrawingStroke
+}) => {
+  const round = session.currentRound;
+  const isClue = session.phase === 'CLUE_CIRCLE';
+  const isDiscussion = session.phase === 'DISCUSSION';
+
+  const modifierDef = round?.activeModifier ? ROUND_MODIFIERS[round.activeModifier] : null;
+  const chaosDef = round?.chaosEvent ? CHAOS_EVENTS[round.chaosEvent] : null;
+
+  const initialClueTime =
+    session.config.clueTimerSeconds + (modifierDef?.timerAdjustmentSeconds ?? 0);
+
+  const rawDiscussionTime = session.config.discussionTimerSeconds;
+  const initialDiscussionTime =
+    round?.chaosEvent === 'sudden_vote'
+      ? Math.max(30, Math.floor(rawDiscussionTime / 2))
+      : rawDiscussionTime;
+
+  const [secondsLeft, setSecondsLeft] = useState(
+    isClue ? initialClueTime : initialDiscussionTime
+  );
+  const [isRunning, setIsRunning] = useState(false);
+
+  // Canvas state for Draw One Stroke Each
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentStroke, setCurrentStroke] = useState<Array<{ x: number; y: number }>>([]);
+  const [drewThisTurn, setDrewThisTurn] = useState(false);
+
+  // Reset clue timer whenever speaker or clue round changes
+  useEffect(() => {
+    if (isClue) {
+      setSecondsLeft(initialClueTime);
+      setIsRunning(false);
+      setDrewThisTurn(false);
+      setCurrentStroke([]);
+    }
+  }, [isClue, initialClueTime, round?.currentSpeakerIndex, round?.currentClueRound]);
+
+  // Reset discussion timer when entering discussion
+  useEffect(() => {
+    if (isDiscussion) {
+      setSecondsLeft(initialDiscussionTime);
+      setIsRunning(true);
+      soundService.play('timer_start');
+    }
+  }, [isDiscussion, initialDiscussionTime]);
+
+  // Single clean countdown interval
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          setIsRunning(false);
+          soundService.play('timer_warning');
+          hapticService.trigger('warning');
+          if (isClue && session.config.autoAdvanceClueTimer) {
+            // Defer state advance slightly outside setState updater
+            window.setTimeout(() => onAdvanceSpeaker(), 180);
+          }
+          return 0;
+        }
+        const next = prev - 1;
+        if (isDiscussion && next <= 15) {
+          soundService.play('heartbeat');
+          if (next === 15 || next === 5) {
+            hapticService.trigger('warning');
+          }
+        } else if (isClue && next <= 3) {
+          soundService.play('timer_warning');
+        }
+        return next;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(id);
+  }, [isRunning, isClue, isDiscussion, session.config.autoAdvanceClueTimer, onAdvanceSpeaker]);
+
+  // Redraw strokes on shared canvas
+  useEffect(() => {
+    if (!canvasRef.current || !round) return;
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+
+    const drawPath = (pts: Array<{ x: number; y: number }>, color: string) => {
+      if (pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+    };
+
+    for (const s of round.drawingStrokes) {
+      drawPath(s.points, s.color);
+    }
+    if (currentStroke.length > 1) {
+      const color = STROKE_COLORS[(round.currentSpeakerIndex) % STROKE_COLORS.length];
+      drawPath(currentStroke, color);
+    }
+  }, [round, currentStroke]);
+
+  if (!round) return null;
+
+  if (isClue) {
+    const currentSpeakerId = round.speakerOrder[round.currentSpeakerIndex];
+    const currentSpeaker = session.players.find((p) => p.id === currentSpeakerId);
+    const totalSpeakers = round.speakerOrder.length;
+    const isLastTurn =
+      round.currentClueRound === session.config.clueRounds &&
+      round.currentSpeakerIndex === totalSpeakers - 1;
+
+    const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * e.currentTarget.width,
+        y: ((e.clientY - rect.top) / rect.height) * e.currentTarget.height
+      };
+    };
+
+    return (
+      <div className="screen-container" style={{ gap: 16 }}>
+        {/* Header Progress */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span className="pill-badge pill-cyan">
+            {t.game.roundLabel} {round.currentClueRound} {t.game.ofLabel} {session.config.clueRounds}
+          </span>
+          <span className="tabular-nums" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            Speaker {round.currentSpeakerIndex + 1}/{totalSpeakers}
+          </span>
+        </div>
+
+        {/* Active Twist / Modifier Banner */}
+        {(chaosDef || modifierDef) && (
+          <div
+            className="surface-elevated"
+            style={{
+              padding: 12,
+              borderColor: chaosDef ? 'rgba(255,46,84,0.35)' : 'rgba(255,184,0,0.35)',
+              display: 'flex',
+              gap: 10,
+              alignItems: 'flex-start'
+            }}
+          >
+            {chaosDef ? (
+              <Flame size={18} color="var(--accent-crimson)" style={{ flexShrink: 0, marginTop: 2 }} />
+            ) : (
+              <Sparkles size={18} color="var(--accent-gold)" style={{ flexShrink: 0, marginTop: 2 }} />
+            )}
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.86rem', color: chaosDef ? 'var(--accent-crimson)' : 'var(--accent-gold)' }}>
+                {chaosDef
+                  ? language === 'hi'
+                    ? chaosDef.nameHi
+                    : chaosDef.name
+                  : language === 'hi'
+                    ? modifierDef!.nameHi
+                    : modifierDef!.name}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                {chaosDef
+                  ? language === 'hi'
+                    ? chaosDef.ruleSummaryHi
+                    : chaosDef.ruleSummary
+                  : language === 'hi'
+                    ? modifierDef!.descriptionHi
+                    : modifierDef!.description}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Current Speaker Spotlight */}
+        <div
+          className="surface-card"
+          style={{
+            textAlign: 'center',
+            padding: '24px 18px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12
+          }}
+        >
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', letterSpacing: '0.1em' }}>
+            {t.game.currentSpeaker}
+          </div>
+          <div style={{ fontSize: '2.8rem' }}>{currentSpeaker?.avatar}</div>
+          <h2 style={{ fontSize: '1.9rem', fontWeight: 800 }}>{currentSpeaker?.name}</h2>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: 340 }}>
+            {t.game.clueInstruction}
+          </p>
+
+          {/* Timer Circle / Display */}
+          <div
+            className="tabular-nums"
+            style={{
+              marginTop: 8,
+              fontSize: '2.6rem',
+              fontWeight: 800,
+              color: secondsLeft <= 3 ? 'var(--accent-crimson)' : 'var(--accent-cyan)'
+            }}
+          >
+            {secondsLeft}s
+          </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            {!isRunning ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  if (secondsLeft === 0) setSecondsLeft(initialClueTime);
+                  soundService.play('timer_start');
+                  setIsRunning(true);
+                }}
+              >
+                <Play size={16} /> {secondsLeft === initialClueTime ? t.game.startTimer : t.game.resumeTimer}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setIsRunning(false)}
+              >
+                <Pause size={16} /> {t.game.pauseTimer}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Draw One Stroke Each Canvas */}
+        {round.activeModifier === 'draw_stroke' && currentSpeaker && (
+          <div className="surface-card" style={{ padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: '0.82rem' }}>
+              <span>Shared Canvas ({drewThisTurn ? 'Stroke locked!' : 'Draw 1 continuous stroke'})</span>
+              <span>{round.drawingStrokes.length} strokes</span>
+            </div>
+            <canvas
+              ref={canvasRef}
+              width={520}
+              height={220}
+              style={{
+                width: '100%',
+                height: 200,
+                background: 'var(--bg-primary)',
+                borderRadius: 12,
+                border: '1px solid var(--border-strong)',
+                touchAction: 'none'
+              }}
+              onPointerDown={(e) => {
+                if (drewThisTurn) return;
+                setIsDrawing(true);
+                setCurrentStroke([getCanvasPoint(e)]);
+              }}
+              onPointerMove={(e) => {
+                if (!isDrawing) return;
+                setCurrentStroke((prev) => [...prev, getCanvasPoint(e)]);
+              }}
+              onPointerUp={() => {
+                if (!isDrawing) return;
+                setIsDrawing(false);
+                if (currentStroke.length > 1) {
+                  const color = STROKE_COLORS[round.currentSpeakerIndex % STROKE_COLORS.length];
+                  onAddDrawingStroke(currentSpeaker.id, currentStroke, color);
+                  setDrewThisTurn(true);
+                }
+                setCurrentStroke([]);
+              }}
+              onPointerCancel={() => {
+                setIsDrawing(false);
+                setCurrentStroke([]);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Speaker Queue Pills */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {round.speakerOrder.map((pid, idx) => {
+            const p = session.players.find((pl) => pl.id === pid);
+            const active = idx === round.currentSpeakerIndex;
+            const done = idx < round.currentSpeakerIndex;
+            return (
+              <span
+                key={pid}
+                className={`pill-badge ${active ? 'pill-cyan' : ''}`}
+                style={{ opacity: done ? 0.5 : 1 }}
+              >
+                {p?.avatar} {p?.name}
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="sticky-bottom-bar" style={{ display: 'flex', gap: 10 }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ flex: 1 }}
+            onClick={onAdvanceSpeaker}
+          >
+            <SkipForward size={16} /> {t.game.skipTurn}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ flex: 2 }}
+            onClick={onAdvanceSpeaker}
+          >
+            {isLastTurn ? 'Start Debate Phase' : t.game.nextSpeaker}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // DISCUSSION PHASE
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = secondsLeft % 60;
+  const formattedTime = `${mins}:${String(secs).padStart(2, '0')}`;
+  const isTension = secondsLeft <= 15 && secondsLeft > 0;
+
+  return (
+    <div
+      className={`screen-container ${isTension ? 'tension-vignette' : ''}`}
+      style={{ justifyContent: 'space-between', minHeight: '88dvh', gap: 18, borderRadius: 20 }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="pill-badge pill-gold">
+          <Clock size={14} /> LIVE DEBATE
+        </span>
+        {chaosDef && <span className="pill-badge pill-crimson">{chaosDef.name}</span>}
+      </div>
+
+      <div
+        className="surface-card"
+        style={{
+          textAlign: 'center',
+          padding: '32px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 16,
+          borderColor: isTension ? 'var(--accent-crimson)' : 'var(--border-subtle)'
+        }}
+      >
+        <h2 style={{ fontSize: '1.45rem', letterSpacing: '0.02em' }}>{t.game.discussionTitle}</h2>
+        <div
+          className="tabular-nums"
+          style={{
+            fontSize: '4rem',
+            fontWeight: 800,
+            color: isTension ? 'var(--accent-crimson)' : 'var(--accent-cyan)',
+            lineHeight: 1
+          }}
+        >
+          {formattedTime}
+        </div>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: 340 }}>
+          Question suspicious clues, watch reactions, and decide who does not know the secret word.
+        </p>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setIsRunning((r) => !r)}
+          >
+            {isRunning ? <Pause size={16} /> : <Play size={16} />}
+            {isRunning ? t.game.pauseTimer : t.game.resumeTimer}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setSecondsLeft((s) => s + 30)}
+          >
+            <Plus size={16} /> {t.game.addThirtySec}
+          </button>
+        </div>
+      </div>
+
+      {/* Participating Players */}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {session.players.map((p) => (
+          <span key={p.id} className="pill-badge">
+            {p.avatar} {p.name}
+          </span>
+        ))}
+      </div>
+
+      <div className="sticky-bottom-bar">
+        <button
+          type="button"
+          className="btn btn-crimson btn-lg"
+          style={{ width: '100%' }}
+          onClick={() => {
+            setIsRunning(false);
+            onStartVoting();
+          }}
+        >
+          <Vote size={20} />
+          {t.game.voteNow}
+        </button>
+      </div>
+    </div>
+  );
+};

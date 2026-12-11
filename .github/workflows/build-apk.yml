@@ -1,0 +1,57 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run type check and tests
+        run: |
+          npm run lint
+          npm test
+
+      - name: Build web assets and sync Capacitor Android
+        run: npm run cap:sync
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Copy APK with clean name
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk desi-imposter-debug.apk
+
+      - name: Upload Desi Imposter APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desi-imposter-android-apk
+          path: desi-imposter-debug.apk
+          retention-days: 30

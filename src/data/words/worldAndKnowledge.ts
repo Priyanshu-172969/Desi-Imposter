@@ -1,0 +1,151 @@
+import type { Difficulty, WordEntry } from '../../types/game';
+
+type RawTuple = [string, string, Difficulty, string, [string, string, string]];
+
+function makeEntries(prefix: string, categoryId: string, rows: RawTuple[]): WordEntry[] {
+  return rows.map(([word, decoyWord, difficulty, vagueHint, tabooWords], idx) => ({
+    id: `${prefix}_${String(idx + 1).padStart(3, '0')}`,
+    categoryId,
+    word,
+    decoyWord,
+    difficulty,
+    vagueHint,
+    tabooWords
+  }));
+}
+
+// 17. Animals (30 entries)
+export const ANIMALS_WORDS = makeEntries('anim', 'animals', [
+  ['Bengal Tiger', 'Leopard', 'easy', 'Striped apex predator of Indian jungles', ['stripes', 'orange', 'jungle']],
+  ['Indian Elephant', 'Rhinoceros', 'easy', 'Gentle giant with a trunk and tusks', ['trunk', 'tusks', 'grey']],
+  ['Peacock', 'Flamingo', 'easy', 'National bird fanning iridescent blue feathers', ['feathers', 'dance', 'rain']],
+  ['Cobra', 'Python', 'easy', 'Hooded venomous snake rising to music', ['hood', 'venom', 'snake']],
+  ['Red Panda', 'Raccoon', 'medium', 'Fluffy Himalayan bamboo-muncher', ['bamboo', 'himalaya', 'orange']],
+  ['Snow Leopard', 'Arctic Fox', 'hard', 'Elusive grey ghost of high Ladakh peaks', ['ladakh', 'snow', 'spotted']],
+  ['Dolphin', 'Whale', 'easy', 'Intelligent whistling marine mammal', ['ocean', 'jump', 'flipper']],
+  ['Penguin', 'Puffin', 'easy', 'Tuxedo-wearing flightless swimmer on ice', ['ice', 'waddle', 'tuxedo']],
+  ['Chameleon', 'Gecko', 'medium', 'Colour-shifting lizard with rotating eyes', ['camouflage', 'colour', 'tongue']],
+  ['Cheetah', 'Jaguar', 'easy', 'Fastest land sprinter with tear marks', ['fast', 'spots', 'sprint']],
+  ['Kangaroo', 'Wallaby', 'easy', 'Pouched Australian jumper', ['pouch', 'australia', 'hop']],
+  ['Octopus', 'Squid', 'medium', 'Eight-armed master of ink and escape', ['eight', 'tentacles', 'ink']],
+  ['Owl', 'Eagle', 'easy', 'Nocturnal bird turning its head nearly full circle', ['night', 'hoot', 'wise']],
+  ['Camel', 'Llama', 'easy', 'Desert survivor with humps crossing Rajasthan', ['desert', 'hump', 'thar']],
+  ['Hippopotamus', 'Crocodile', 'easy', 'Heavy river-dwelling mammal with giant jaws', ['river', 'mud', 'heavy']],
+  ['Giraffe', 'Zebra', 'easy', 'Tallest spotted mammal nibbling treetops', ['neck', 'tall', 'spots']],
+  ['Sloth', 'Koala', 'medium', 'Ultra-slow tree-hanging napper', ['slow', 'sleep', 'tree']],
+  ['Meerkat', 'Mongoose', 'hard', 'Upright desert lookout standing on hind legs', ['stand', 'desert', 'sentry']],
+  ['Kingfisher', 'Woodpecker', 'medium', 'Bright blue bird diving straight for fish', ['dive', 'fish', 'beak']],
+  ['Flamingo', 'Swan', 'easy', 'Pink wading bird balancing on one leg', ['pink', 'one leg', 'water']],
+  ['Komodo Dragon', 'Iguana', 'hard', 'World’s largest living lizard on Indonesian islands', ['lizard', 'giant', 'island']],
+  ['Hedgehog', 'Porcupine', 'medium', 'Tiny nocturnal ball covered in spines', ['spikes', 'ball', 'sonic']],
+  ['Platypus', 'Beaver', 'hard', 'Egg-laying mammal with a duck bill', ['bill', 'egg', 'beaver']],
+  ['Golden Retriever', 'Labrador', 'easy', 'Friendly fluffy family dog breed', ['dog', 'golden', 'fetch']],
+  ['Persian Cat', 'Siamese Cat', 'medium', 'Long-haired flat-faced indoor feline', ['meow', 'fluffy', 'cat']],
+  ['Firefly', 'Dragonfly', 'medium', 'Summer night insect glowing like a tiny lantern', ['glow', 'night', 'jugnu']],
+  ['Honeybee', 'Wasp', 'easy', 'Buzzing pollinator making golden nectar in hives', ['hive', 'sting', 'honey']],
+  ['Sea Turtle', 'Tortoise', 'easy', 'Ancient ocean traveller returning to sandy beaches', ['shell', 'beach', 'ocean']],
+  ['One-Horned Rhino', 'Water Buffalo', 'medium', 'Armoured pride of Kaziranga National Park', ['kaziranga', 'horn', 'assam']],
+  ['Pigeon', 'Sparrow', 'easy', 'City balcony bird cooing every morning', ['balcony', 'coo', 'feathers']]
+]);
+
+// 18. Countries & Cities (30 entries)
+export const COUNTRIES_CITIES_WORDS = makeEntries('city', 'countries-cities', [
+  ['Mumbai', 'Delhi', 'easy', 'City of dreams, Marine Drive & local trains', ['bollywood', 'marine drive', 'local']],
+  ['Bengaluru', 'Hyderabad', 'easy', 'India’s Silicon Valley of filter coffee and traffic', ['tech', 'traffic', 'garden']],
+  ['Jaipur', 'Udaipur', 'easy', 'Pink City of palaces and Hawa Mahal', ['pink', 'fort', 'rajasthan']],
+  ['Kolkata', 'Chennai', 'easy', 'City of Joy with yellow taxis and Howrah Bridge', ['howrah', 'rosogolla', 'tram']],
+  ['Goa', 'Pondicherry', 'easy', 'Sun-soaked beaches, shacks & scooter rides', ['beach', 'shacks', 'party']],
+  ['Varanasi', 'Haridwar', 'medium', 'Ancient riverside city of evening Ganga Aarti', ['ghats', 'ganga', 'banaras']],
+  ['Hyderabad', 'Lucknow', 'easy', 'City of Charminar, pearls & biryani', ['charminar', 'biryani', 'nizam']],
+  ['Tokyo', 'Seoul', 'easy', 'Neon metropolis of bullet trains and ramen', ['japan', 'shibuya', 'anime']],
+  ['Paris', 'Rome', 'easy', 'City of lights, cafés & an iron tower', ['eiffel', 'croissant', 'france']],
+  ['London', 'New York', 'easy', 'Red double-decker buses and Big Ben', ['thames', 'big ben', 'uk']],
+  ['New York', 'Chicago', 'easy', 'City that never sleeps with yellow cabs', ['times square', 'statue', 'manhattan']],
+  ['Dubai', 'Singapore', 'easy', 'Desert skyline with the world’s tallest tower', ['burj', 'mall', 'gold']],
+  ['Singapore', 'Kuala Lumpur', 'medium', 'Ultra-clean island nation with Merlion and Gardens', ['merlion', 'changi', 'clean']],
+  ['Switzerland', 'Austria', 'easy', 'Snowy Alps featured in Bollywood dream songs', ['alps', 'chocolate', 'ddlj']],
+  ['Japan', 'South Korea', 'easy', 'Land of cherry blossoms and discipline', ['sakura', 'sushi', 'tokyo']],
+  ['Italy', 'Spain', 'easy', 'Boot-shaped nation of pizza, Vespas & art', ['pizza', 'rome', 'venice']],
+  ['Egypt', 'Greece', 'easy', 'Ancient land of pyramids and the Nile', ['pyramid', 'pharaoh', 'nile']],
+  ['Thailand', 'Vietnam', 'easy', 'Popular backpacker getaway of islands and street markets', ['bangkok', 'phuket', 'islands']],
+  ['Iceland', 'Norway', 'hard', 'Land of volcanoes, glaciers & Northern Lights', ['aurora', 'geyser', 'reykjavik']],
+  ['Shillong', 'Gangtok', 'hard', 'Misty rock-music capital of the Northeast', ['meghalaya', 'clouds', 'hills']],
+  ['Pune', 'Chandigarh', 'easy', 'Youthful student & IT hub near the Sahyadris', ['fc road', 'vadapav', 'college']],
+  ['Ahmedabad', 'Surat', 'medium', 'Sabarmati riverfront city of garba and textiles', ['sabarmati', 'gujarat', 'textile']],
+  ['Kochi', 'Kozhikode', 'hard', 'Coastal Kerala port with Chinese fishing nets', ['kerala', 'backwaters', 'port']],
+  ['Amritsar', 'Patiala', 'easy', 'Holy city home to Golden Temple and kulchas', ['golden temple', 'wagah', 'lassi']],
+  ['Australia', 'New Zealand', 'easy', 'Continent of kangaroos and the Sydney Opera House', ['kangaroo', 'sydney', 'cricket']],
+  ['Brazil', 'Argentina', 'medium', 'Samba, Carnival & five football World Cups', ['rio', 'samba', 'amazon']],
+  ['Canada', 'USA', 'easy', 'Maple leaf country famous for Niagara and cold winters', ['maple', 'toronto', 'snow']],
+  ['Morocco', 'Turkey', 'hard', 'Vibrant souks of Marrakech and blue Chefchaouen', ['marrakech', 'souk', 'africa']],
+  ['Ladakh', 'Spiti Valley', 'easy', 'High-altitude desert of passes and monasteries', ['pangong', 'bullet', 'leh']],
+  ['Udaipur', 'Jodhpur', 'medium', 'City of Lakes with floating marble palaces', ['lakes', 'palace', 'venice']]
+]);
+
+// 19. Travel & Places (30 entries)
+export const TRAVEL_PLACES_WORDS = makeEntries('trav', 'travel-places', [
+  ['Taj Mahal', 'Red Fort', 'easy', 'Ivory-white marble monument of love in Agra', ['agra', 'marble', 'mumtaz']],
+  ['Marine Drive', 'Juhu Beach', 'easy', 'Curved Mumbai sea promenade known as Queen’s Necklace', ['mumbai', 'sea', 'necklace']],
+  ['Manali', 'Shimla', 'easy', 'Snowy Himachal backpacker valley with Solang slopes', ['snow', 'himachal', 'rohtang']],
+  ['Rishikesh', 'Mussoorie', 'easy', 'Ganga rafting and Laxman Jhula yoga capital', ['rafting', 'ganga', 'bridge']],
+  ['Coorg', 'Ooty', 'medium', 'Misty Karnataka coffee estates and waterfalls', ['coffee', 'hills', 'karnataka']],
+  ['Munnar', 'Wayanad', 'medium', 'Emerald rolling tea plantations in Kerala', ['tea', 'kerala', 'hills']],
+  ['Hampi', 'Khajuraho', 'hard', 'Ancient boulder-strewn Vijayanagara ruins', ['boulders', 'ruins', 'chariot']],
+  ['Andaman Islands', 'Lakshadweep', 'medium', 'Turquoise coral beaches and Cellular Jail', ['island', 'scuba', 'havelock']],
+  ['Darjeeling', 'Kalimpong', 'easy', 'Toy train hills famous for aromatic first-flush tea', ['tea', 'toy train', 'kanchenjunga']],
+  ['Pangong Lake', 'Dal Lake', 'medium', 'Colour-changing high-altitude lake from 3 Idiots', ['ladakh', 'blue', '3 idiots']],
+  ['Dal Lake', 'Naini Lake', 'easy', 'Shikara rides and wooden houseboats in Srinagar', ['shikara', 'kashmir', 'houseboat']],
+  ['India Gate', 'Gateway of India', 'easy', 'War memorial arch anchored at Kartavya Path', ['delhi', 'arch', 'ice cream']],
+  ['Airport Lounge', 'Railway Platform', 'easy', 'Quiet travel waiting zone with free buffet before boarding', ['boarding', 'flight', 'card']],
+  ['Sleeper Coach', 'AC Chair Car', 'easy', 'Overnight Indian train travel with chai vendors', ['train', 'berth', 'irctc']],
+  ['Highway Dhaba', 'Food Court', 'easy', 'Charpai-seating roadside stop for tandoori parathas', ['charpai', 'paratha', 'truck']],
+  ['Valley of Flowers', 'Dzukou Valley', 'hard', 'Monsoon alpine meadow blooming in Uttarakhand', ['trek', 'flowers', 'uttarakhand']],
+  ['Rann of Kutch', 'Thar Desert', 'medium', 'Endless white salt desert glowing under full moon', ['salt', 'white', 'gujarat']],
+  ['Konark Sun Temple', 'Ellora Caves', 'hard', 'Giant stone chariot carved in Odisha', ['chariot', 'wheel', 'odisha']],
+  ['Kaziranga', 'Jim Corbett', 'medium', 'Wild grassland sanctuary famous for rhinos', ['rhino', 'safari', 'assam']],
+  ['Ranthambore', 'Bandhavgarh', 'medium', 'Historic fort-backed tiger reserve in Rajasthan', ['tiger', 'safari', 'jeep']],
+  ['Eiffel Tower', 'Leaning Tower of Pisa', 'easy', 'Iconic iron lattice landmark sparkling at night', ['paris', 'iron', 'spire']],
+  ['Machu Picchu', 'Petra', 'hard', 'Lost Incan citadel perched high in the Andes', ['inca', 'peru', 'mountains']],
+  ['Colosseum', 'Parthenon', 'medium', 'Ancient oval Roman amphitheatre of gladiators', ['rome', 'gladiator', 'arena']],
+  ['Grand Canyon', 'Niagara Falls', 'medium', 'Mile-deep layered red-rock gorge carved by a river', ['arizona', 'gorge', 'cliff']],
+  ['Backwaters', 'Sundarbans', 'medium', 'Palm-fringed Kerala lagoons explored on kettuvallam', ['houseboat', 'alleppey', 'coconut']],
+  ['Hill Station', 'Beach Resort', 'easy', 'Cool misty escape from summer city heat', ['maggie', 'hairpin', 'viewpoint']],
+  ['Hostel Dorm', 'Boutique Hotel', 'easy', 'Bunk beds and shared lockers for solo travellers', ['bunk', 'locker', 'backpacker']],
+  ['Passport Control', 'Baggage Claim', 'easy', 'Immigration desk stamping entry visas', ['visa', 'stamp', 'airport']],
+  ['Road Trip', 'Backpacking', 'easy', 'Playlist blasting with snacks on an open highway', ['highway', 'playlist', 'car']],
+  ['Lonavala', 'Mahabaleshwar', 'easy', 'Weekend monsoon drive famous for chikki and waterfalls', ['chikki', 'monsoon', 'pune']]
+]);
+
+// 20. Nature & Science (30 entries)
+export const NATURE_SCIENCE_WORDS = makeEntries('sci', 'nature-science', [
+  ['Black Hole', 'Supernova', 'medium', 'Cosmic region where gravity traps even light', ['gravity', 'event horizon', 'space']],
+  ['Monsoon', 'Cyclone', 'easy', 'Seasonal Indian rain winds arriving every June', ['rain', 'clouds', 'june']],
+  ['Aurora Borealis', 'Shooting Star', 'medium', 'Dancing green-and-violet curtains in polar skies', ['northern lights', 'polar', 'sky']],
+  ['Photosynthesis', 'Respiration', 'easy', 'How green leaves turn sunlight into food', ['sunlight', 'chlorophyll', 'oxygen']],
+  ['Earthquake', 'Volcano', 'easy', 'Sudden shaking from shifting tectonic plates', ['richter', 'tremor', 'plates']],
+  ['Tsunami', 'Hurricane', 'easy', 'Towering ocean wave triggered by underwater quakes', ['wave', 'ocean', 'coast']],
+  ['DNA', 'RNA', 'easy', 'Double-helix blueprint carrying genetic code', ['helix', 'genes', 'chromosome']],
+  ['Gravity', 'Magnetism', 'easy', 'Invisible pull keeping planets in orbit', ['newton', 'apple', 'orbit']],
+  ['Rainbow', 'Mirage', 'easy', 'Seven-colour arc appearing when sun meets rain', ['seven', 'prism', 'rain']],
+  ['Solar Eclipse', 'Lunar Eclipse', 'easy', 'Moon stepping briefly in front of the Sun', ['moon', 'shadow', 'ring']],
+  ['Milky Way', 'Andromeda', 'easy', 'Spiral galaxy holding our entire solar system', ['galaxy', 'stars', 'spiral']],
+  ['Glacier', 'Iceberg', 'medium', 'Slow-moving river of ancient compressed snow', ['ice', 'melt', 'mountain']],
+  ['Coral Reef', 'Kelp Forest', 'medium', 'Underwater city teeming with colourful fish', ['ocean', 'bleaching', 'fish']],
+  ['Fossil', 'Meteorite', 'medium', 'Stone-preserved imprint of prehistoric life', ['dinosaur', 'rock', 'bones']],
+  ['Electricity', 'Static Shock', 'easy', 'Flow of electrons powering lights and fans', ['current', 'voltage', 'wire']],
+  ['Oxygen', 'Nitrogen', 'easy', 'Breathable gas making up 21% of our air', ['breathe', 'air', 'o2']],
+  ['Diamond', 'Quartz', 'easy', 'Hardest natural crystal forged from pure carbon', ['carbon', 'hardest', 'ring']],
+  ['Tornado', 'Sandstorm', 'easy', 'Spinning funnel cloud touching down on land', ['funnel', 'wind', 'spin']],
+  ['Waterfall', 'Geyser', 'easy', 'River plunging dramatically off a steep cliff', ['cliff', 'dudhsagar', 'splash']],
+  ['Mangrove', 'Rainforest', 'hard', 'Salt-tolerant coastal trees guarding Sundarbans', ['roots', 'swamp', 'sundarbans']],
+  ['Quantum Physics', 'Relativity', 'hard', 'Subatomic realm where particles act like waves', ['atom', 'schrodinger', 'photon']],
+  ['Artificial Intelligence', 'Robotics', 'easy', 'Machines learning patterns to reason and predict', ['neural', 'model', 'algorithm']],
+  ['Vaccine', 'Antibiotic', 'easy', 'Preventive dose training immunity before infection', ['syringe', 'immunity', 'dose']],
+  ['Telescope', 'Microscope', 'easy', 'Optical tube bringing distant stars close', ['stars', 'lens', 'space']],
+  ['Prism', 'Kaleidoscope', 'medium', 'Glass triangle splitting white light into colours', ['spectrum', 'light', 'glass']],
+  ['Tides', 'Currents', 'medium', 'Daily rise and fall of oceans pulled by the Moon', ['moon', 'high', 'ocean']],
+  ['Comet', 'Asteroid', 'medium', 'Icy space wanderer sporting a glowing tail', ['tail', 'halley', 'ice']],
+  ['Bioluminescence', 'Fluorescence', 'hard', 'Living plankton glowing electric blue in dark waves', ['glow', 'plankton', 'beach']],
+  ['Friction', 'Inertia', 'medium', 'Surface resistance slowing down sliding objects', ['rub', 'heat', 'grip']],
+  ['Cloudburst', 'Hailstorm', 'medium', 'Extreme sudden downpour over mountain valleys', ['rain', 'flood', 'mountains']]
+]);

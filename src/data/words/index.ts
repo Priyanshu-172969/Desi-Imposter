@@ -1,0 +1,61 @@
+import type { WordEntry } from '../../types/game';
+import {
+  BOLLYWOOD_WORDS,
+  CARTOONS_ANIME_WORDS,
+  CRICKET_SPORTS_WORDS,
+  HOLLYWOOD_INTL_WORDS,
+  INDIAN_CINEMA_WORDS,
+  MUSIC_ARTISTS_WORDS
+} from './entertainmentAndSports';
+import {
+  COLLEGE_HOSTEL_WORDS,
+  FESTIVALS_CULTURE_WORDS,
+  INDIAN_FOOD_WORDS,
+  INTL_FOOD_WORDS
+} from './foodAndCulture';
+import {
+  BRANDS_COMPANIES_WORDS,
+  EVERYDAY_OBJECTS_WORDS,
+  FAMOUS_PERSONALITIES_WORDS,
+  GAMES_GAMING_WORDS,
+  HOBBIES_ACTIVITIES_WORDS,
+  TECH_GADGETS_WORDS
+} from './techBrandsAndLifestyle';
+import {
+  ANIMALS_WORDS,
+  COUNTRIES_CITIES_WORDS,
+  NATURE_SCIENCE_WORDS,
+  TRAVEL_PLACES_WORDS
+} from './worldAndKnowledge';
+
+export const BUILT_IN_WORDS: WordEntry[] = [
+  ...INDIAN_FOOD_WORDS,
+  ...INTL_FOOD_WORDS,
+  ...BOLLYWOOD_WORDS,
+  ...INDIAN_CINEMA_WORDS,
+  ...HOLLYWOOD_INTL_WORDS,
+  ...CRICKET_SPORTS_WORDS,
+  ...FAMOUS_PERSONALITIES_WORDS,
+  ...BRANDS_COMPANIES_WORDS,
+  ...TECH_GADGETS_WORDS,
+  ...ANIMALS_WORDS,
+  ...COUNTRIES_CITIES_WORDS,
+  ...TRAVEL_PLACES_WORDS,
+  ...CARTOONS_ANIME_WORDS,
+  ...MUSIC_ARTISTS_WORDS,
+  ...EVERYDAY_OBJECTS_WORDS,
+  ...HOBBIES_ACTIVITIES_WORDS,
+  ...COLLEGE_HOSTEL_WORDS,
+  ...FESTIVALS_CULTURE_WORDS,
+  ...GAMES_GAMING_WORDS,
+  ...NATURE_SCIENCE_WORDS
+];
+
+export const BUILT_IN_WORDS_BY_CATEGORY: Record<string, WordEntry[]> = BUILT_IN_WORDS.reduce(
+  (acc, entry) => {
+    if (!acc[entry.categoryId]) acc[entry.categoryId] = [];
+    acc[entry.categoryId].push(entry);
+    return acc;
+  },
+  {} as Record<string, WordEntry[]>
+);
