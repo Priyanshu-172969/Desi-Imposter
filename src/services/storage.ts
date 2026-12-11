@@ -12,12 +12,24 @@ const DB_VERSION = 1;
 const SETTINGS_KEY = 'desi_imposter_settings_v1';
 const FALLBACK_IDB_KEY = 'desi_imposter_idb_fallback_v1';
 
-interface FallbackBlob {
+type DataKey =
+  | 'playerGroups'
+  | 'customPacks'
+  | 'usedWordHistory'
+  | 'activeSession'
+  | 'completedSessions';
+
+export interface PersistedAppData {
   playerGroups: PlayerGroup[];
   customPacks: WordPack[];
   usedWordHistory: UsedWordHistory;
   activeSession: GameSession | null;
   completedSessions: GameSession[];
+}
+
+interface FallbackBlob extends PersistedAppData {
+  pendingMigration?: boolean;
+  dirtyKeys?: DataKey[];
 }
 
 const DEFAULT_FALLBACK: FallbackBlob = {
@@ -53,40 +65,136 @@ const DEFAULT_FALLBACK: FallbackBlob = {
   customPacks: [],
   usedWordHistory: {},
   activeSession: null,
-  completedSessions: []
+  completedSessions: [],
+  pendingMigration: false,
+  dirtyKeys: []
 };
 
 let memoryFallback: FallbackBlob = structuredClone(DEFAULT_FALLBACK);
+let memoryFallbackTouched = false;
+let memoryFallbackHasNewerData = false;
 let memorySettings: UserSettings = { ...DEFAULT_USER_SETTINGS };
+let cachedDb: IDBDatabase | null = null;
+let openDbPromise: Promise<IDBDatabase | null> | null = null;
 
-function readFallbackBlob(): FallbackBlob {
+// Tracks per-key write generations to prevent stale async migrations overwriting newer writes
+const writeGeneration: Record<DataKey, number> = {
+  playerGroups: 0,
+  customPacks: 0,
+  usedWordHistory: 0,
+  activeSession: 0,
+  completedSessions: 0
+};
+
+export function closeStorageConnection(): void {
+  if (cachedDb) {
+    try {
+      cachedDb.close();
+    } catch {
+      // Ignore close failure
+    }
+    cachedDb = null;
+  }
+  openDbPromise = null;
+}
+
+/**
+ * Resets in-memory state for simulating a fresh app reload in tests.
+ * Does NOT wipe localStorage or IndexedDB.
+ */
+export function resetInMemoryCacheForTests(): void {
+  closeStorageConnection();
+  memoryFallback = structuredClone(DEFAULT_FALLBACK);
+  memoryFallbackTouched = false;
+  memoryFallbackHasNewerData = false;
+  memorySettings = { ...DEFAULT_USER_SETTINGS };
+}
+
+function normalizeFallbackShape(parsed: Partial<FallbackBlob>): FallbackBlob {
+  return {
+    playerGroups: Array.isArray(parsed.playerGroups)
+      ? parsed.playerGroups
+      : structuredClone(DEFAULT_FALLBACK.playerGroups),
+    customPacks: Array.isArray(parsed.customPacks) ? parsed.customPacks : [],
+    usedWordHistory:
+      parsed.usedWordHistory && typeof parsed.usedWordHistory === 'object'
+        ? parsed.usedWordHistory
+        : {},
+    activeSession: parsed.activeSession ?? null,
+    completedSessions: Array.isArray(parsed.completedSessions) ? parsed.completedSessions : [],
+    pendingMigration: Boolean(parsed.pendingMigration),
+    dirtyKeys: Array.isArray(parsed.dirtyKeys) ? parsed.dirtyKeys : []
+  };
+}
+
+function readFallbackBlobRaw(): {
+  hasPersistedFallback: boolean;
+  hasAnyFallback: boolean;
+  blob: FallbackBlob;
+} {
+  if (memoryFallbackHasNewerData) {
+    return {
+      hasPersistedFallback: false,
+      hasAnyFallback: true,
+      blob: structuredClone(memoryFallback)
+    };
+  }
+
   try {
     const raw = window.localStorage.getItem(FALLBACK_IDB_KEY);
-    if (!raw) return structuredClone(memoryFallback);
-    const parsed = JSON.parse(raw) as Partial<FallbackBlob>;
+    if (!raw) {
+      return {
+        hasPersistedFallback: false,
+        hasAnyFallback: memoryFallbackTouched,
+        blob: structuredClone(memoryFallback)
+      };
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {
+        hasPersistedFallback: false,
+        hasAnyFallback: memoryFallbackTouched,
+        blob: structuredClone(memoryFallback)
+      };
+    }
+    const normalized = normalizeFallbackShape(parsed as Partial<FallbackBlob>);
     return {
-      playerGroups: Array.isArray(parsed.playerGroups)
-        ? parsed.playerGroups
-        : structuredClone(DEFAULT_FALLBACK.playerGroups),
-      customPacks: Array.isArray(parsed.customPacks) ? parsed.customPacks : [],
-      usedWordHistory:
-        parsed.usedWordHistory && typeof parsed.usedWordHistory === 'object'
-          ? parsed.usedWordHistory
-          : {},
-      activeSession: parsed.activeSession ?? null,
-      completedSessions: Array.isArray(parsed.completedSessions) ? parsed.completedSessions : []
+      hasPersistedFallback: true,
+      hasAnyFallback: true,
+      blob: normalized
     };
   } catch {
-    return structuredClone(memoryFallback);
+    // Corrupted JSON or localStorage inaccessible: preserve in-memory data safely
+    return {
+      hasPersistedFallback: false,
+      hasAnyFallback: memoryFallbackTouched,
+      blob: structuredClone(memoryFallback)
+    };
   }
 }
 
-function writeFallbackBlob(blob: FallbackBlob): void {
-  memoryFallback = blob;
+function writeFallbackBlob(blob: FallbackBlob): boolean {
+  memoryFallback = structuredClone(blob);
+  memoryFallbackTouched = true;
   try {
     window.localStorage.setItem(FALLBACK_IDB_KEY, JSON.stringify(blob));
+    memoryFallbackHasNewerData = false;
+    return true;
   } catch {
-    // LocalStorage full or blocked; memoryFallback remains intact
+    // LocalStorage full or blocked; keep newer data solely in memoryFallback
+    memoryFallbackHasNewerData = true;
+    return false;
+  }
+}
+
+function clearPersistedFallbackFlag(): void {
+  memoryFallback.pendingMigration = false;
+  memoryFallback.dirtyKeys = [];
+  memoryFallbackHasNewerData = false;
+  try {
+    window.localStorage.removeItem(FALLBACK_IDB_KEY);
+  } catch {
+    // Ignore localStorage failure
   }
 }
 
@@ -94,7 +202,14 @@ function openDB(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') {
     return Promise.resolve(null);
   }
-  return new Promise((resolve) => {
+  if (cachedDb) {
+    return Promise.resolve(cachedDb);
+  }
+  if (openDbPromise) {
+    return openDbPromise;
+  }
+
+  openDbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -103,44 +218,116 @@ function openDB(): Promise<IDBDatabase | null> {
           db.createObjectStore('kv');
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          if (cachedDb === db) cachedDb = null;
+          openDbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          if (cachedDb === db) cachedDb = null;
+          openDbPromise = null;
+        };
+        cachedDb = db;
+        openDbPromise = null;
+        resolve(db);
+      };
+      req.onerror = () => {
+        openDbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        openDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      openDbPromise = null;
       resolve(null);
     }
   });
+
+  return openDbPromise;
 }
 
-async function idbGet<T>(key: string): Promise<T | undefined> {
-  const db = await openDB();
-  if (!db) return undefined;
+interface IdbReadResult<T> {
+  ok: boolean;
+  value: T | undefined;
+}
+
+async function idbGet<T>(db: IDBDatabase, key: DataKey): Promise<IdbReadResult<T>> {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res: IdbReadResult<T>) => {
+      if (!settled) {
+        settled = true;
+        resolve(res);
+      }
+    };
+
     try {
       const tx = db.transaction('kv', 'readonly');
       const store = tx.objectStore('kv');
       const req = store.get(key);
-      req.onsuccess = () => resolve(req.result as T | undefined);
-      req.onerror = () => resolve(undefined);
+      let readValue: T | undefined;
+      let reqSucceeded = false;
+
+      req.onsuccess = () => {
+        reqSucceeded = true;
+        readValue = req.result as T | undefined;
+      };
+      req.onerror = () => finish({ ok: false, value: undefined });
+      tx.oncomplete = () =>
+        finish(reqSucceeded ? { ok: true, value: readValue } : { ok: false, value: undefined });
+      tx.onerror = () => finish({ ok: false, value: undefined });
+      tx.onabort = () => finish({ ok: false, value: undefined });
     } catch {
-      resolve(undefined);
+      finish({ ok: false, value: undefined });
     }
   });
 }
 
-async function idbSet<T>(key: string, value: T): Promise<boolean> {
+async function idbSetBatch(entries: Array<[DataKey, unknown]>): Promise<boolean> {
+  if (entries.length === 0) return true;
   const db = await openDB();
   if (!db) return false;
+
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (!settled) {
+        settled = true;
+        resolve(ok);
+      }
+    };
+
     try {
       const tx = db.transaction('kv', 'readwrite');
       const store = tx.objectStore('kv');
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve(true);
-      req.onerror = () => resolve(false);
+
+      tx.oncomplete = () => finish(true);
+      tx.onerror = () => finish(false);
+      tx.onabort = () => finish(false);
+
+      for (const [key, value] of entries) {
+        const req = store.put(value, key);
+        req.onerror = () => {
+          // Transaction abort/error handler settles false; abort if needed
+          try {
+            tx.abort();
+          } catch {
+            // Ignore if already aborting
+          }
+        };
+      }
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
+}
+
+async function idbSet<T>(key: DataKey, value: T): Promise<boolean> {
+  return idbSetBatch([[key, value]]);
 }
 
 export function loadUserSettings(): UserSettings {
@@ -167,82 +354,188 @@ export function saveUserSettings(settings: UserSettings): void {
   }
 }
 
-export interface PersistedAppData {
-  playerGroups: PlayerGroup[];
-  customPacks: WordPack[];
-  usedWordHistory: UsedWordHistory;
-  activeSession: GameSession | null;
-  completedSessions: GameSession[];
+function hasNonDefaultFallbackValue(key: DataKey, fallback: FallbackBlob): boolean {
+  switch (key) {
+    case 'playerGroups':
+      return (
+        JSON.stringify(fallback.playerGroups) !== JSON.stringify(DEFAULT_FALLBACK.playerGroups)
+      );
+    case 'customPacks':
+      return fallback.customPacks.length > 0;
+    case 'usedWordHistory':
+      return Object.keys(fallback.usedWordHistory).length > 0;
+    case 'activeSession':
+      return fallback.activeSession !== null;
+    case 'completedSessions':
+      return fallback.completedSessions.length > 0;
+  }
 }
 
 export async function loadAllAppData(): Promise<PersistedAppData> {
+  const startGens = { ...writeGeneration };
+  const { hasAnyFallback, blob: fallback } = readFallbackBlobRaw();
   const db = await openDB();
+
   if (!db) {
-    return readFallbackBlob();
+    return {
+      playerGroups: fallback.playerGroups,
+      customPacks: fallback.customPacks,
+      usedWordHistory: fallback.usedWordHistory,
+      activeSession: fallback.activeSession,
+      completedSessions: fallback.completedSessions
+    };
   }
 
-  const [groups, packs, history, activeSession, completedSessions] = await Promise.all([
-    idbGet<PlayerGroup[]>('playerGroups'),
-    idbGet<WordPack[]>('customPacks'),
-    idbGet<UsedWordHistory>('usedWordHistory'),
-    idbGet<GameSession | null>('activeSession'),
-    idbGet<GameSession[]>('completedSessions')
+  const [groupsRes, packsRes, historyRes, activeRes, completedRes] = await Promise.all([
+    idbGet<PlayerGroup[]>(db, 'playerGroups'),
+    idbGet<WordPack[]>(db, 'customPacks'),
+    idbGet<UsedWordHistory>(db, 'usedWordHistory'),
+    idbGet<GameSession | null>(db, 'activeSession'),
+    idbGet<GameSession[]>(db, 'completedSessions')
   ]);
 
-  const resolvedGroups =
-    groups ?? structuredClone(DEFAULT_FALLBACK.playerGroups);
+  // Re-read fallback snapshot in case concurrent saveField occurred while awaiting IDB reads
+  const { hasAnyFallback: latestHasFallback, blob: latestFallback } = readFallbackBlobRaw();
+  const dirtySet = new Set<DataKey>(latestFallback.dirtyKeys ?? []);
+  const keysToMigrate: Array<[DataKey, unknown]> = [];
 
-  if (!groups) {
-    await idbSet('playerGroups', resolvedGroups);
+  const resolveField = <K extends DataKey>(
+    key: K,
+    idbRes: IdbReadResult<PersistedAppData[K]>,
+    defaultValue: PersistedAppData[K]
+  ): PersistedAppData[K] => {
+    // If a newer write occurred during load, honor latest memoryFallback without queuing stale migration
+    if (writeGeneration[key] !== startGens[key]) {
+      return structuredClone(memoryFallback[key]);
+    }
+
+    const fallbackValue = latestFallback[key];
+    const fallbackAvailable = latestHasFallback || hasAnyFallback;
+
+    // 1. Explicit dirty fallback data takes precedence and must migrate to IDB
+    if (dirtySet.has(key)) {
+      keysToMigrate.push([key, fallbackValue]);
+      return fallbackValue;
+    }
+
+    // 2. IDB read transaction failed -> use valid fallback (persisted or in-memory) without wiping
+    if (!idbRes.ok) {
+      return fallbackAvailable ? fallbackValue : defaultValue;
+    }
+
+    // 3. Valid IDB record exists -> keep IDB as source of truth
+    if (idbRes.value !== undefined) {
+      return idbRes.value;
+    }
+
+    // 4. IDB record is empty/missing while fallback has valid non-default data -> migrate
+    if (fallbackAvailable && hasNonDefaultFallbackValue(key, latestFallback)) {
+      keysToMigrate.push([key, fallbackValue]);
+      return fallbackValue;
+    }
+
+    // 5. Neither IDB nor fallback has playerGroups -> seed defaults into IDB
+    if (key === 'playerGroups') {
+      keysToMigrate.push([key, defaultValue]);
+    }
+    return defaultValue;
+  };
+
+  const resolved: PersistedAppData = {
+    playerGroups: resolveField(
+      'playerGroups',
+      groupsRes,
+      structuredClone(DEFAULT_FALLBACK.playerGroups)
+    ),
+    customPacks: resolveField('customPacks', packsRes, []),
+    usedWordHistory: resolveField('usedWordHistory', historyRes, {}),
+    activeSession: resolveField('activeSession', activeRes, null),
+    completedSessions: resolveField('completedSessions', completedRes, [])
+  };
+
+  // Mirror resolved data into in-memory cache so subsequent IDB read failures still recover valid state
+  memoryFallback = {
+    ...structuredClone(resolved),
+    pendingMigration: latestFallback.pendingMigration,
+    dirtyKeys: latestFallback.dirtyKeys
+  };
+  memoryFallbackTouched = true;
+
+  if (keysToMigrate.length > 0) {
+    // Filter out any key modified concurrently during reads
+    const safeToMigrate = keysToMigrate.filter(
+      ([key]) => writeGeneration[key] === startGens[key]
+    );
+    const migrated = safeToMigrate.length > 0 ? await idbSetBatch(safeToMigrate) : true;
+    if (migrated) {
+      const stillDirty = (memoryFallback.dirtyKeys ?? []).filter(
+        (k) => writeGeneration[k] !== startGens[k]
+      );
+      if (stillDirty.length === 0) {
+        clearPersistedFallbackFlag();
+      }
+    }
+  } else if (latestFallback.pendingMigration) {
+    clearPersistedFallbackFlag();
   }
 
-  return {
-    playerGroups: resolvedGroups,
-    customPacks: packs ?? [],
-    usedWordHistory: history ?? {},
-    activeSession: activeSession ?? null,
-    completedSessions: completedSessions ?? []
-  };
+  return resolved;
+}
+
+async function saveField<K extends DataKey>(key: K, value: PersistedAppData[K]): Promise<void> {
+  writeGeneration[key] += 1;
+  const clonedValue = structuredClone(value);
+
+  // Update in-memory fallback immediately so concurrent/subsequent reads never see stale data
+  memoryFallback[key] = clonedValue;
+  memoryFallbackTouched = true;
+
+  const ok = await idbSet(key, clonedValue);
+
+  if (!ok) {
+    const { blob } = readFallbackBlobRaw();
+    blob[key] = clonedValue;
+    const dirty = new Set<DataKey>(blob.dirtyKeys ?? []);
+    dirty.add(key);
+    blob.pendingMigration = true;
+    blob.dirtyKeys = Array.from(dirty);
+    writeFallbackBlob(blob);
+    return;
+  }
+
+  // Only touch localStorage if there was a pending fallback migration to update/clear
+  const { hasPersistedFallback, blob } = readFallbackBlobRaw();
+  if (hasPersistedFallback || blob.pendingMigration) {
+    const remainingDirty = (blob.dirtyKeys ?? []).filter((k) => k !== key);
+    if (remainingDirty.length === 0) {
+      clearPersistedFallbackFlag();
+    } else {
+      blob[key] = clonedValue;
+      blob.dirtyKeys = remainingDirty;
+      blob.pendingMigration = true;
+      writeFallbackBlob(blob);
+    }
+  }
 }
 
 export async function savePlayerGroups(groups: PlayerGroup[]): Promise<void> {
-  const ok = await idbSet('playerGroups', groups);
-  const blob = readFallbackBlob();
-  blob.playerGroups = groups;
-  if (!ok) writeFallbackBlob(blob);
-  else memoryFallback = blob;
+  await saveField('playerGroups', groups);
 }
 
 export async function saveCustomPacks(packs: WordPack[]): Promise<void> {
-  const ok = await idbSet('customPacks', packs);
-  const blob = readFallbackBlob();
-  blob.customPacks = packs;
-  if (!ok) writeFallbackBlob(blob);
-  else memoryFallback = blob;
+  await saveField('customPacks', packs);
 }
 
 export async function saveUsedWordHistory(history: UsedWordHistory): Promise<void> {
-  const ok = await idbSet('usedWordHistory', history);
-  const blob = readFallbackBlob();
-  blob.usedWordHistory = history;
-  if (!ok) writeFallbackBlob(blob);
-  else memoryFallback = blob;
+  await saveField('usedWordHistory', history);
 }
 
 export async function saveActiveSession(session: GameSession | null): Promise<void> {
-  const ok = await idbSet('activeSession', session);
-  const blob = readFallbackBlob();
-  blob.activeSession = session;
-  if (!ok) writeFallbackBlob(blob);
-  else memoryFallback = blob;
+  await saveField('activeSession', session);
 }
 
 export async function saveCompletedSessions(sessions: GameSession[]): Promise<void> {
-  const ok = await idbSet('completedSessions', sessions);
-  const blob = readFallbackBlob();
-  blob.completedSessions = sessions;
-  if (!ok) writeFallbackBlob(blob);
-  else memoryFallback = blob;
+  await saveField('completedSessions', sessions);
 }
 
 export interface FullBackupPayload {
@@ -279,11 +572,27 @@ export async function importFullBackup(rawJson: string): Promise<{ ok: boolean; 
     if (parsed.settings) {
       saveUserSettings({ ...DEFAULT_USER_SETTINGS, ...parsed.settings, schemaVersion: SCHEMA_VERSION });
     }
-    await savePlayerGroups(parsed.data.playerGroups ?? []);
-    await saveCustomPacks(parsed.data.customPacks ?? []);
-    await saveUsedWordHistory(parsed.data.usedWordHistory ?? {});
-    await saveActiveSession(parsed.data.activeSession ?? null);
-    await saveCompletedSessions(parsed.data.completedSessions ?? []);
+    const groups = Array.isArray(parsed.data.playerGroups) ? parsed.data.playerGroups : [];
+    const packs = Array.isArray(parsed.data.customPacks) ? parsed.data.customPacks : [];
+    const history =
+      parsed.data.usedWordHistory &&
+      typeof parsed.data.usedWordHistory === 'object' &&
+      !Array.isArray(parsed.data.usedWordHistory)
+        ? parsed.data.usedWordHistory
+        : {};
+    const active =
+      parsed.data.activeSession && typeof parsed.data.activeSession === 'object'
+        ? parsed.data.activeSession
+        : null;
+    const completed = Array.isArray(parsed.data.completedSessions)
+      ? parsed.data.completedSessions
+      : [];
+
+    await savePlayerGroups(groups);
+    await saveCustomPacks(packs);
+    await saveUsedWordHistory(history);
+    await saveActiveSession(active);
+    await saveCompletedSessions(completed);
     return { ok: true };
   } catch {
     return { ok: false, error: 'Could not parse backup JSON.' };
@@ -292,13 +601,20 @@ export async function importFullBackup(rawJson: string): Promise<{ ok: boolean; 
 
 export async function clearAllLocalData(): Promise<void> {
   saveUserSettings({ ...DEFAULT_USER_SETTINGS });
-  await Promise.all([
-    savePlayerGroups(structuredClone(DEFAULT_FALLBACK.playerGroups)),
-    saveCustomPacks([]),
-    saveUsedWordHistory({}),
-    saveActiveSession(null),
-    saveCompletedSessions([])
+  const defaults = structuredClone(DEFAULT_FALLBACK.playerGroups);
+  (Object.keys(writeGeneration) as DataKey[]).forEach((k) => {
+    writeGeneration[k] += 1;
+  });
+  await idbSetBatch([
+    ['playerGroups', defaults],
+    ['customPacks', []],
+    ['usedWordHistory', {}],
+    ['activeSession', null],
+    ['completedSessions', []]
   ]);
+  memoryFallback = structuredClone(DEFAULT_FALLBACK);
+  memoryFallbackTouched = false;
+  memoryFallbackHasNewerData = false;
   try {
     window.localStorage.removeItem(SETTINGS_KEY);
     window.localStorage.removeItem(FALLBACK_IDB_KEY);

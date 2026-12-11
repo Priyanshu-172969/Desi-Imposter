@@ -4,13 +4,17 @@
   "version": "1.0.0",
   "description": "Desi Imposter — Trust Nobody. Bluff Everybody. An original social deduction party game.",
   "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "cap:sync": "npm run build && npx cap sync android",
     "cap:android": "npx cap open android"
   },
@@ -28,13 +32,19 @@
   "devDependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/cli": "^9.1.1",
+    "@eslint/js": "^10.0.1",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
     "jsdom": "^25.0.1",
     "typescript": "~5.6.2",
+    "typescript-eslint": "^8.75.0",
     "vite": "^6.0.5",
     "vite-plugin-pwa": "^0.21.1",
     "vitest": "^2.1.8"

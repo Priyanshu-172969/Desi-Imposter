@@ -32,24 +32,15 @@ export const RoleDistributionPhase: React.FC<RoleDistributionPhaseProps> = ({
   onFinishDetective,
   onQuickHide
 }) => {
-  const [isPeeking, setIsPeeking] = useState(false);
-  const [hasPeekedThisTurn, setHasPeekedThisTurn] = useState(false);
   const [allDoneScreen, setAllDoneScreen] = useState(false);
   const [privacyBlurred, setPrivacyBlurred] = useState(false);
 
   const round = session.currentRound;
 
-  // Reset local peek state whenever handoff index or phase changes
-  useEffect(() => {
-    setIsPeeking(false);
-    setHasPeekedThisTurn(false);
-  }, [session.phase, round?.currentHandoffIndex]);
-
   // Anti-peek: hide immediately if tab/app goes into background
   useEffect(() => {
     const onVisibility = () => {
       if (document.hidden) {
-        setIsPeeking(false);
         setPrivacyBlurred(true);
       }
     };
@@ -301,7 +292,59 @@ export const RoleDistributionPhase: React.FC<RoleDistributionPhaseProps> = ({
     );
   }
 
-  // ROLE_REVEAL (Hold-to-Peek)
+  // ROLE_REVEAL (Hold-to-Peek) keyed by player turn so state resets naturally without effect setState
+  return (
+    <HoldToPeekCard
+      key={`${session.phase}_${round.currentHandoffIndex}_${currentPlayer.id}`}
+      t={t}
+      currentPlayer={currentPlayer}
+      assignment={assignment}
+      isLastPlayer={round.currentHandoffIndex === round.handoffOrder.length - 1}
+      hasDetective={Object.values(round.assignments).some((a) => a.role === 'detective')}
+      onQuickHide={onQuickHide}
+      onFinishTurn={(showAllDone) => {
+        if (showAllDone) {
+          setAllDoneScreen(true);
+        } else {
+          onCompletePlayerReveal();
+        }
+      }}
+    />
+  );
+};
+
+interface HoldToPeekCardProps {
+  t: UITranslations;
+  currentPlayer: GameSession['players'][number];
+  assignment: NonNullable<GameSession['currentRound']>['assignments'][string];
+  isLastPlayer: boolean;
+  hasDetective: boolean;
+  onQuickHide: () => void;
+  onFinishTurn: (showAllDone: boolean) => void;
+}
+
+const HoldToPeekCard: React.FC<HoldToPeekCardProps> = ({
+  t,
+  currentPlayer,
+  assignment,
+  isLastPlayer,
+  hasDetective,
+  onQuickHide,
+  onFinishTurn
+}) => {
+  const [isPeeking, setIsPeeking] = useState(false);
+  const [hasPeekedThisTurn, setHasPeekedThisTurn] = useState(false);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        setIsPeeking(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   const startPeek = () => {
     if (!isPeeking) {
       setIsPeeking(true);
@@ -326,9 +369,6 @@ export const RoleDistributionPhase: React.FC<RoleDistributionPhaseProps> = ({
     : isSpecial
       ? 'var(--accent-gold)'
       : 'var(--accent-cyan)';
-
-  const isLastPlayer = round.currentHandoffIndex === round.handoffOrder.length - 1;
-  const hasDetective = Object.values(round.assignments).some((a) => a.role === 'detective');
 
   return (
     <div className="screen-container no-select" style={{ justifyContent: 'space-between', minHeight: '88dvh', gap: 16 }}>
@@ -528,11 +568,7 @@ export const RoleDistributionPhase: React.FC<RoleDistributionPhaseProps> = ({
         disabled={!hasPeekedThisTurn}
         onClick={() => {
           setIsPeeking(false);
-          if (isLastPlayer && !hasDetective) {
-            setAllDoneScreen(true);
-          } else {
-            onCompletePlayerReveal();
-          }
+          onFinishTurn(isLastPlayer && !hasDetective);
         }}
       >
         {isLastPlayer ? 'Done — Hide & Finish Distribution' : 'Done — Hide & Pass Phone'}

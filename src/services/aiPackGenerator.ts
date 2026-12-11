@@ -4,6 +4,9 @@ import type { Difficulty, WordEntry, WordPack } from '../types/game';
 
 export type AIProvider = 'gemini' | 'openai';
 
+export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const OPENAI_MODEL = 'gpt-6.1-terra';
+
 export interface AIGenerationResult {
   pack: WordPack;
   warnings: string[];
@@ -57,12 +60,11 @@ Return strictly valid JSON matching this schema:
 
   const controller = new AbortController();
   const timeoutId = globalThis.setTimeout(() => controller.abort(), 25000);
-  let rawText = '';
+  let rawText: string;
 
   try {
     if (params.provider === 'gemini') {
-      const endpoint =
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
       const res = await fetch(endpoint, {
         method: 'POST',
         signal: controller.signal,
@@ -71,7 +73,7 @@ Return strictly valid JSON matching this schema:
           'x-goog-api-key': cleanKey
         },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: 'application/json' }
         })
       });
@@ -97,8 +99,38 @@ Return strictly valid JSON matching this schema:
           Authorization: `Bearer ${cleanKey}`
         },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
+          model: OPENAI_MODEL,
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'word_pack',
+              strict: true,
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  description: { type: 'string' },
+                  words: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        word: { type: 'string' },
+                        decoyWord: { type: 'string' },
+                        difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] },
+                        vagueHint: { type: 'string' },
+                        tabooWords: { type: 'array', items: { type: 'string' } }
+                      },
+                      required: ['word', 'decoyWord', 'difficulty', 'vagueHint', 'tabooWords'],
+                      additionalProperties: false
+                    }
+                  }
+                },
+                required: ['name', 'description', 'words'],
+                additionalProperties: false
+              }
+            }
+          },
           messages: [
             { role: 'system', content: 'You output strict JSON word packs for a party game.' },
             { role: 'user', content: prompt }
@@ -121,12 +153,16 @@ Return strictly valid JSON matching this schema:
     }
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Request timed out after 25 seconds. Check your connection and try again.');
+      throw new Error('Request timed out after 25 seconds. Check your connection and try again.', {
+        cause: err
+      });
     }
     if (err instanceof Error && (err.message.includes('Gemini') || err.message.includes('OpenAI'))) {
       throw err;
     }
-    throw new Error('Network error while contacting the AI provider. Check internet access.');
+    throw new Error('Network error while contacting the AI provider. Check internet access.', {
+      cause: err
+    });
   } finally {
     globalThis.clearTimeout(timeoutId);
   }
@@ -134,8 +170,8 @@ Return strictly valid JSON matching this schema:
   let parsed: { name?: string; description?: string; words?: Array<Record<string, unknown>> };
   try {
     parsed = JSON.parse(stripJsonCodeFences(rawText));
-  } catch {
-    throw new Error('The AI provider returned invalid JSON.');
+  } catch (err) {
+    throw new Error('The AI provider returned invalid JSON.', { cause: err });
   }
 
   if (!Array.isArray(parsed.words) || parsed.words.length === 0) {
@@ -187,6 +223,13 @@ Return strictly valid JSON matching this schema:
     throw new Error('No valid words remained after schema validation.');
   }
 
+  const finalWords = words.slice(0, count);
+  if (finalWords.length < count) {
+    warnings.push(
+      `Generated ${finalWords.length} valid words (requested ${count}). Review before saving.`
+    );
+  }
+
   return {
     pack: {
       id: packId,
@@ -194,7 +237,7 @@ Return strictly valid JSON matching this schema:
       description: sanitizeText(parsed.description || `AI-generated pack: ${cleanTheme}`),
       isCustom: true,
       schemaVersion: SCHEMA_VERSION,
-      words,
+      words: finalWords,
       createdAt: now,
       updatedAt: now
     },

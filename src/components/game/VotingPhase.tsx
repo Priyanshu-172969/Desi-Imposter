@@ -14,29 +14,12 @@ interface VotingPhaseProps {
   onSubmitBallot: (voterId: string, targetId: string) => void;
 }
 
-export const VotingPhase: React.FC<VotingPhaseProps> = ({
-  t,
-  language,
-  session,
-  onSubmitConsensus,
-  onSubmitBallot
-}) => {
+export const VotingPhase: React.FC<VotingPhaseProps> = (props) => {
+  const { session } = props;
   const round = session.currentRound;
   const isTieBreak = session.phase === 'TIE_BREAK';
   const runoffRound = round?.runoffRound ?? 0;
   const currentVoterIndex = round?.currentVoterIndex ?? 0;
-
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
-  const [confirmConsensus, setConfirmConsensus] = useState(false);
-  const [voterReady, setVoterReady] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    setSelectedTargetId(null);
-    setConfirmConsensus(false);
-    setVoterReady(false);
-    setIsSubmitting(false);
-  }, [session.phase, currentVoterIndex, runoffRound]);
 
   // Tie sound effect (called unconditionally before any early returns)
   useEffect(() => {
@@ -47,6 +30,29 @@ export const VotingPhase: React.FC<VotingPhaseProps> = ({
   }, [round, isTieBreak, runoffRound]);
 
   if (!round) return null;
+
+  return (
+    <VotingTurnView
+      key={`${session.phase}_${currentVoterIndex}_${runoffRound}`}
+      {...props}
+    />
+  );
+};
+
+const VotingTurnView: React.FC<VotingPhaseProps> = ({
+  t,
+  language,
+  session,
+  onSubmitConsensus,
+  onSubmitBallot
+}) => {
+  const round = session.currentRound!;
+  const isTieBreak = session.phase === 'TIE_BREAK';
+
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [confirmConsensus, setConfirmConsensus] = useState(false);
+  const [voterReady, setVoterReady] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const eligiblePlayers = session.players.filter((p) =>
     round.eligibleCandidates.includes(p.id)

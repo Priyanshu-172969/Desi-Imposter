@@ -147,9 +147,8 @@ export const App: React.FC = () => {
     });
   }, [route, quickHideScreen]);
 
-  // Load persisted IndexedDB data
-  const reloadPersistedData = useCallback(async () => {
-    const data = await loadAllAppData();
+  // Load persisted IndexedDB data cleanly in async callback
+  const applyLoadedAppData = useCallback((data: Awaited<ReturnType<typeof loadAllAppData>>) => {
     setPlayerGroups(data.playerGroups);
     setCustomPacks(data.customPacks);
     setUsedHistory(data.usedWordHistory);
@@ -160,9 +159,22 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const reloadPersistedData = useCallback(async () => {
+    const data = await loadAllAppData();
+    applyLoadedAppData(data);
+  }, [applyLoadedAppData]);
+
   useEffect(() => {
-    void reloadPersistedData();
-  }, [reloadPersistedData]);
+    let cancelled = false;
+    void loadAllAppData().then((data) => {
+      if (!cancelled) {
+        applyLoadedAppData(data);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyLoadedAppData]);
 
   // Persist activeSession changes
   const commitSession = useCallback((nextSession: GameSession | null) => {

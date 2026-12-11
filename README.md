@@ -26,7 +26,7 @@ An original, offline-first, mobile-first social deduction pass-and-play party ga
   - Persistent **Anti-Repetition Engine** in IndexedDB tracking `usedWordIds` per category/pack.
 - **Custom Word Pack Creator, JSON Import/Export & Optional AI Generator:**
   - Create, edit, export, and validate imported JSON packs with detailed error reports.
-  - Optional in-memory API key workflow (Gemini / OpenAI) for generating themed packs without hardcoding secrets.
+  - Optional BYOK (Bring-Your-Own-Key) generator (`gemini-3.5-flash-lite` / `gpt-6.1-terra`): keys stay strictly in React memory for the request, are never persisted or hardcoded, and are cleared after generation—note that direct client-side requests make a user's own key visible in local browser/WebView DevTools and network inspection while sent.
 - **Tournaments, Scoreboard, Awards & Statistics:**
   - Single Round, Best of 3, Best of 5, Best of 7, Endless, tie-breaker rounds, data-driven Awards, Shareable Result Card, and real session statistics.
 - **Bilingual UI (`English` & `हिन्दी`), Dark/Light Themes, Reduced Motion, Synthesized Web Audio & Haptics.**
@@ -64,12 +64,12 @@ src/
 ## Development & Build Instructions
 
 ### Prerequisites
-- Node.js 18+ (tested on Node v24)
-- npm 9+
+- Node.js 24+ (required by `@capacitor/cli@9.1.1`; tested on Node v24.18.0)
+- npm 10+
 
 ### Install Dependencies
 ```bash
-npm install
+npm ci
 ```
 
 ### Run Development Server
@@ -77,16 +77,18 @@ npm install
 npm run dev
 ```
 
-### Type Check & Run Tests
+### Type Check, Lint & Run Tests
 ```bash
-npm run lint
+npm run typecheck
+npm run lint -- --max-warnings=0
 npm test
 ```
 
-### Production Build & Preview
+### Production Build, Preview & Capacitor Sync
 ```bash
 npm run build
 npm run preview
+npm run cap:sync
 ```
 
 ---
@@ -94,7 +96,7 @@ npm run preview
 ## Deployment, Android APK & PWA Installation
 
 ### Option A: Android Mobile Game `.apk` (via GitHub Actions — No Android Studio Needed)
-1. Push this project to a GitHub repository (`main` or `master` branch).
+1. Push this project to the `main` branch on GitHub.
 2. Open the **Actions** tab on GitHub and open the latest **Build Android APK** workflow run (`.github/workflows/build-apk.yml`), or click **Run workflow**.
 3. Once finished (~2–3 minutes), download the **`desi-imposter-android-apk`** artifact containing **`desi-imposter-debug.apk`**.
 4. Transfer/download the `.apk` onto your Android phone, tap it, allow **Install from this source** if prompted, and play offline as a native portrait mobile game!

@@ -35,7 +35,11 @@ interface RevealAndResultsPhaseProps {
   onBackHome: () => void;
 }
 
-export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
+export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = (props) => {
+  return <RevealAndResultsInner key={props.session.phase} {...props} />;
+};
+
+const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
   t,
   language,
   session,
@@ -61,24 +65,23 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
   const guessTextRef = useRef('');
   const [guessSeconds, setGuessSeconds] = useState(session.config.wordStealTimerSeconds);
   const [guessSubmitted, setGuessSubmitted] = useState(false);
-
-  useEffect(() => {
-    guessTextRef.current = guessText;
-  }, [guessText]);
+  const prevGuessTickRef = useRef<number | null>(session.config.wordStealTimerSeconds);
+  const guessTimeoutHandledRef = useRef(false);
 
   // Confirmation & sharing
   const [confirmExit, setConfirmExit] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
 
   useEffect(() => {
+    guessTextRef.current = guessText;
+  }, [guessText]);
+
+  useEffect(() => {
     if (session.phase === 'ROLE_REVEAL_RESULTS') {
       if (reducedMotion) {
-        setRevealStep('revealed');
         soundService.play('role_reveal');
         return;
       }
-      setRevealStep('countdown');
-      setCountdownNum(2);
       const t1 = window.setTimeout(() => setCountdownNum(1), 650);
       const t2 = window.setTimeout(() => {
         setRevealStep('revealed');
@@ -92,32 +95,29 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
     }
   }, [session.phase, reducedMotion]);
 
+  // Pure countdown interval
   useEffect(() => {
-    if (session.phase === 'LAST_CHANCE_GUESS') {
-      setGuessText('');
-      setGuessSeconds(session.config.wordStealTimerSeconds);
-      setGuessSubmitted(false);
-    }
-  }, [session.phase, session.config.wordStealTimerSeconds]);
-
-  useEffect(() => {
-    if (session.phase !== 'LAST_CHANCE_GUESS' || guessSubmitted) return;
+    if (session.phase !== 'LAST_CHANCE_GUESS' || guessSubmitted || guessSeconds <= 0) return;
     const id = window.setInterval(() => {
-      setGuessSeconds((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        soundService.play('timer_warning');
-        return prev - 1;
-      });
+      setGuessSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [session.phase, guessSubmitted]);
+  }, [session.phase, guessSubmitted, guessSeconds]);
 
+  // Countdown audio warnings and timeout auto-submission (outside state updaters)
   useEffect(() => {
-    if (session.phase !== 'LAST_CHANCE_GUESS' || guessSubmitted || guessSeconds > 0) return;
-    setGuessSubmitted(true);
-    onSubmitLastChanceGuess(guessTextRef.current, true);
+    if (session.phase !== 'LAST_CHANCE_GUESS' || guessSubmitted) return;
+    if (guessSeconds > 0) {
+      if (prevGuessTickRef.current !== guessSeconds) {
+        prevGuessTickRef.current = guessSeconds;
+        soundService.play('timer_warning');
+      }
+      return;
+    }
+    if (!guessTimeoutHandledRef.current) {
+      guessTimeoutHandledRef.current = true;
+      onSubmitLastChanceGuess(guessTextRef.current, true);
+    }
   }, [session.phase, guessSubmitted, guessSeconds, onSubmitLastChanceGuess]);
 
   useEffect(() => {
@@ -291,7 +291,7 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (guessSubmitted) return;
+              if (guessSubmitted || guessSeconds <= 0) return;
               setGuessSubmitted(true);
               onSubmitLastChanceGuess(guessText, false);
             }}
@@ -303,13 +303,13 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
               placeholder="Type your final guess..."
               value={guessText}
               onChange={(e) => setGuessText(e.target.value)}
-              disabled={guessSubmitted}
+              disabled={guessSubmitted || guessSeconds <= 0}
               autoFocus
             />
             <button
               type="submit"
               className={`btn btn-lg ${isMrWhite ? 'btn-gold' : 'btn-crimson'}`}
-              disabled={guessSubmitted || !guessText.trim()}
+              disabled={guessSubmitted || guessSeconds <= 0 || !guessText.trim()}
             >
               <Check size={18} />
               {t.game.submitGuess}
@@ -385,13 +385,12 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
                   <span>{p.avatar}</span>
                   <span style={{ fontWeight: 700 }}>{p.name}</span>
                   <span
-                    className={`pill-badge ${
-                      role === 'imposter' || role === 'undercover'
-                        ? 'pill-crimson'
-                        : role === 'civilian'
-                          ? 'pill-cyan'
-                          : 'pill-gold'
-                    }`}
+                    className={`pill-badge ${role === 'imposter' || role === 'undercover'
+                      ? 'pill-crimson'
+                      : role === 'civilian'
+                        ? 'pill-cyan'
+                        : 'pill-gold'
+                      }`}
                     style={{ textTransform: 'capitalize' }}
                   >
                     {role.replace('_', ' ')}

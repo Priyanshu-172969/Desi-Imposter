@@ -30,7 +30,20 @@ interface ClueAndDiscussionPhaseProps {
 
 const STROKE_COLORS = ['#00E5FF', '#FFB800', '#FF2E54', '#26DE81', '#F5F7FF', '#A29BFE'];
 
-export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
+export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = (props) => {
+  const { session } = props;
+  const round = session.currentRound;
+  if (!round) return null;
+
+  return (
+    <ClueOrDiscussionTurn
+      key={`${session.phase}_${round.currentClueRound}_${round.currentSpeakerIndex}`}
+      {...props}
+    />
+  );
+};
+
+const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
   t,
   language,
   session,
@@ -38,26 +51,30 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
   onStartVoting,
   onAddDrawingStroke
 }) => {
-  const round = session.currentRound;
+  const round = session.currentRound!;
   const isClue = session.phase === 'CLUE_CIRCLE';
   const isDiscussion = session.phase === 'DISCUSSION';
 
-  const modifierDef = round?.activeModifier ? ROUND_MODIFIERS[round.activeModifier] : null;
-  const chaosDef = round?.chaosEvent ? CHAOS_EVENTS[round.chaosEvent] : null;
+  const modifierDef = round.activeModifier ? ROUND_MODIFIERS[round.activeModifier] : null;
+  const chaosDef = round.chaosEvent ? CHAOS_EVENTS[round.chaosEvent] : null;
 
   const initialClueTime =
     session.config.clueTimerSeconds + (modifierDef?.timerAdjustmentSeconds ?? 0);
 
   const rawDiscussionTime = session.config.discussionTimerSeconds;
   const initialDiscussionTime =
-    round?.chaosEvent === 'sudden_vote'
+    round.chaosEvent === 'sudden_vote'
       ? Math.max(30, Math.floor(rawDiscussionTime / 2))
       : rawDiscussionTime;
 
   const [secondsLeft, setSecondsLeft] = useState(
     isClue ? initialClueTime : initialDiscussionTime
   );
-  const [isRunning, setIsRunning] = useState(false);
+  const [isRunning, setIsRunning] = useState(isDiscussion);
+  const prevTickSecondsRef = useRef<number | null>(
+    isClue ? initialClueTime : initialDiscussionTime
+  );
+  const expiredHandledRef = useRef(false);
 
   // Canvas state for Draw One Stroke Each
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -65,54 +82,44 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
   const [currentStroke, setCurrentStroke] = useState<Array<{ x: number; y: number }>>([]);
   const [drewThisTurn, setDrewThisTurn] = useState(false);
 
-  // Reset clue timer whenever speaker or clue round changes
-  useEffect(() => {
-    if (isClue) {
-      setSecondsLeft(initialClueTime);
-      setIsRunning(false);
-      setDrewThisTurn(false);
-      setCurrentStroke([]);
-    }
-  }, [isClue, initialClueTime, round?.currentSpeakerIndex, round?.currentClueRound]);
-
-  // Reset discussion timer when entering discussion
+  // Play start sound once when entering DISCUSSION
   useEffect(() => {
     if (isDiscussion) {
-      setSecondsLeft(initialDiscussionTime);
-      setIsRunning(true);
       soundService.play('timer_start');
     }
-  }, [isDiscussion, initialDiscussionTime]);
+  }, [isDiscussion]);
 
-  // Single clean countdown interval (pure state updater)
+  // Single clean countdown interval (strictly pure state updater)
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning || secondsLeft <= 0) return;
 
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        const next = prev - 1;
-        if (isDiscussion && next <= 15) {
-          soundService.play('heartbeat');
-          if (next === 15 || next === 5) {
-            hapticService.trigger('warning');
-          }
-        } else if (isClue && next <= 3) {
-          soundService.play('timer_warning');
-        }
-        return next;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => window.clearInterval(id);
-  }, [isRunning, isClue, isDiscussion]);
+  }, [isRunning, secondsLeft]);
+
+  // Countdown tick audio and haptic side effects (runs outside state updater)
+  useEffect(() => {
+    if (!isRunning || secondsLeft <= 0) return;
+    if (prevTickSecondsRef.current === secondsLeft) return;
+    prevTickSecondsRef.current = secondsLeft;
+
+    if (isDiscussion && secondsLeft <= 15) {
+      soundService.play('heartbeat');
+      if (secondsLeft === 15 || secondsLeft === 5) {
+        hapticService.trigger('warning');
+      }
+    } else if (isClue && secondsLeft <= 3) {
+      soundService.play('timer_warning');
+    }
+  }, [isRunning, secondsLeft, isClue, isDiscussion]);
 
   // Handle timer expiration cleanly outside state updaters
   useEffect(() => {
-    if (!isRunning || secondsLeft > 0) return;
-    setIsRunning(false);
+    if (!isRunning || secondsLeft > 0 || expiredHandledRef.current) return;
+    expiredHandledRef.current = true;
     soundService.play('timer_warning');
     hapticService.trigger('warning');
     if (isClue && session.config.autoAdvanceClueTimer) {
@@ -255,17 +262,21 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
-            {!isRunning ? (
+            {!isRunning || secondsLeft === 0 ? (
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
-                  if (secondsLeft === 0) setSecondsLeft(initialClueTime);
+                  if (secondsLeft === 0) {
+                    setSecondsLeft(initialClueTime);
+                    prevTickSecondsRef.current = initialClueTime;
+                    expiredHandledRef.current = false;
+                  }
                   soundService.play('timer_start');
                   setIsRunning(true);
                 }}
               >
-                <Play size={16} /> {secondsLeft === initialClueTime ? t.game.startTimer : t.game.resumeTimer}
+                <Play size={16} /> {secondsLeft === initialClueTime || secondsLeft === 0 ? t.game.startTimer : t.game.resumeTimer}
               </button>
             ) : (
               <button
@@ -415,15 +426,19 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
           <button
             type="button"
             className="btn btn-secondary"
+            disabled={secondsLeft === 0}
             onClick={() => setIsRunning((r) => !r)}
           >
-            {isRunning ? <Pause size={16} /> : <Play size={16} />}
-            {isRunning ? t.game.pauseTimer : t.game.resumeTimer}
+            {isRunning && secondsLeft > 0 ? <Pause size={16} /> : <Play size={16} />}
+            {isRunning && secondsLeft > 0 ? t.game.pauseTimer : t.game.resumeTimer}
           </button>
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => setSecondsLeft((s) => s + 30)}
+            onClick={() => {
+              expiredHandledRef.current = false;
+              setSecondsLeft((s) => s + 30);
+            }}
           >
             <Plus size={16} /> {t.game.addThirtySec}
           </button>
