@@ -118,9 +118,14 @@ export const App: React.FC = () => {
     void updateNativeStatusBar(settings.theme);
   }, [settings]);
 
-  // Initialize native mobile shell & hardware back button
+  // Initialize native mobile shell once on mount
   useEffect(() => {
     void initNativeMobileShell(settings.theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Register Android hardware back button handler
+  useEffect(() => {
     return registerAndroidBackButton(() => {
       if (quickHideScreen) {
         setQuickHideScreen(false);
@@ -140,7 +145,7 @@ export const App: React.FC = () => {
         setQuickHideScreen(true);
       }
     });
-  }, [route, quickHideScreen, settings.theme]);
+  }, [route, quickHideScreen]);
 
   // Load persisted IndexedDB data
   const reloadPersistedData = useCallback(async () => {

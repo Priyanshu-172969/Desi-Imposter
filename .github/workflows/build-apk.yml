@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -26,7 +29,17 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android SDK Platform and Build-Tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+          fi
 
       - name: Install dependencies
         run: npm ci
@@ -42,16 +55,19 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Run Android unit tests and build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew testDebugUnitTest assembleDebug
 
-      - name: Copy APK with clean name
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk desi-imposter-debug.apk
+      - name: Verify and stage Debug APK
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk desi-imposter-debug.apk
 
       - name: Upload Desi Imposter APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: desi-imposter-android-apk
           path: desi-imposter-debug.apk
+          if-no-files-found: error
           retention-days: 30

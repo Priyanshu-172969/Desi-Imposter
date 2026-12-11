@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package com.desiimposter.partygame;
 
 import static org.junit.Assert.*;
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -84,6 +84,13 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
   const [aiWarnings, setAiWarnings] = useState<string[]>([]);
 
   const activePack = customPacks.find((p) => p.id === editingPackId) ?? null;
+
+  // Clear in-memory API key if the user leaves the AI screen
+  useEffect(() => {
+    return () => {
+      setAiApiKey('');
+    };
+  }, []);
 
   const handleCreatePack = () => {
     const cleanName = sanitizeText(newPackName);
@@ -213,6 +220,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
       });
       setAiPreviewPack(res.pack);
       setAiWarnings(res.warnings);
+      setAiApiKey('');
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI generation failed.');
     } finally {
@@ -575,7 +583,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               <h2 style={{ fontSize: '1.05rem' }}>Optional AI Theme Generator</h2>
             </div>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              Completely optional. Desi Imposter works 100% offline without AI. If you supply your own API key, it stays strictly in memory for this request and is never saved or embedded — note that browser-based calls expose the key in your browser network tab.
+              Completely optional. Desi Imposter works 100% offline without AI. Your API key stays strictly in memory for the single request, is cleared immediately after generation, and is never saved—note that direct client-to-provider requests expose the key in your local browser/WebView network inspector.
             </p>
 
             <input
@@ -584,9 +592,10 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               placeholder='Theme (e.g. "90s Bollywood Villains" or "Engineering Hostel")'
               value={aiTheme}
               onChange={(e) => setAiTheme(e.target.value)}
+              maxLength={80}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 8 }}>
               <select
                 className="input-field"
                 value={aiProvider}
@@ -597,11 +606,21 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               </select>
               <input
                 type="password"
+                autoComplete="off"
                 className="input-field"
                 placeholder="Your API Key (memory only)"
                 value={aiApiKey}
                 onChange={(e) => setAiApiKey(e.target.value)}
               />
+              {aiApiKey && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setAiApiKey('')}
+                >
+                  Clear
+                </button>
+              )}
             </div>
 
             <button

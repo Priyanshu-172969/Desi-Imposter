@@ -22,6 +22,10 @@ export const VotingPhase: React.FC<VotingPhaseProps> = ({
   onSubmitBallot
 }) => {
   const round = session.currentRound;
+  const isTieBreak = session.phase === 'TIE_BREAK';
+  const runoffRound = round?.runoffRound ?? 0;
+  const currentVoterIndex = round?.currentVoterIndex ?? 0;
+
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [confirmConsensus, setConfirmConsensus] = useState(false);
   const [voterReady, setVoterReady] = useState(false);
@@ -32,23 +36,22 @@ export const VotingPhase: React.FC<VotingPhaseProps> = ({
     setConfirmConsensus(false);
     setVoterReady(false);
     setIsSubmitting(false);
-  }, [session.phase, round?.currentVoterIndex, round?.runoffRound]);
+  }, [session.phase, currentVoterIndex, runoffRound]);
+
+  // Tie sound effect (called unconditionally before any early returns)
+  useEffect(() => {
+    if (round && isTieBreak) {
+      soundService.play('tie');
+      hapticService.trigger('warning');
+    }
+  }, [round, isTieBreak, runoffRound]);
 
   if (!round) return null;
 
-  const isTieBreak = session.phase === 'TIE_BREAK';
   const eligiblePlayers = session.players.filter((p) =>
     round.eligibleCandidates.includes(p.id)
   );
   const chaosDef = round.chaosEvent ? CHAOS_EVENTS[round.chaosEvent] : null;
-
-  // Tie sound effect
-  useEffect(() => {
-    if (isTieBreak) {
-      soundService.play('tie');
-      hapticService.trigger('warning');
-    }
-  }, [isTieBreak, round.runoffRound]);
 
   // CONSENSUS VOTING
   if (session.config.votingMethod === 'consensus') {

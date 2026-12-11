@@ -84,21 +84,13 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
     }
   }, [isDiscussion, initialDiscussionTime]);
 
-  // Single clean countdown interval
+  // Single clean countdown interval (pure state updater)
   useEffect(() => {
     if (!isRunning) return;
 
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
-          window.clearInterval(id);
-          setIsRunning(false);
-          soundService.play('timer_warning');
-          hapticService.trigger('warning');
-          if (isClue && session.config.autoAdvanceClueTimer) {
-            // Defer state advance slightly outside setState updater
-            window.setTimeout(() => onAdvanceSpeaker(), 180);
-          }
           return 0;
         }
         const next = prev - 1;
@@ -115,7 +107,18 @@ export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = ({
     }, 1000);
 
     return () => window.clearInterval(id);
-  }, [isRunning, isClue, isDiscussion, session.config.autoAdvanceClueTimer, onAdvanceSpeaker]);
+  }, [isRunning, isClue, isDiscussion]);
+
+  // Handle timer expiration cleanly outside state updaters
+  useEffect(() => {
+    if (!isRunning || secondsLeft > 0) return;
+    setIsRunning(false);
+    soundService.play('timer_warning');
+    hapticService.trigger('warning');
+    if (isClue && session.config.autoAdvanceClueTimer) {
+      onAdvanceSpeaker();
+    }
+  }, [isRunning, secondsLeft, isClue, session.config.autoAdvanceClueTimer, onAdvanceSpeaker]);
 
   // Redraw strokes on shared canvas
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Award,
@@ -58,8 +58,13 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
 
   // Last-chance guess state
   const [guessText, setGuessText] = useState('');
+  const guessTextRef = useRef('');
   const [guessSeconds, setGuessSeconds] = useState(session.config.wordStealTimerSeconds);
   const [guessSubmitted, setGuessSubmitted] = useState(false);
+
+  useEffect(() => {
+    guessTextRef.current = guessText;
+  }, [guessText]);
 
   // Confirmation & sharing
   const [confirmExit, setConfirmExit] = useState(false);
@@ -100,9 +105,6 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
     const id = window.setInterval(() => {
       setGuessSeconds((prev) => {
         if (prev <= 1) {
-          window.clearInterval(id);
-          setGuessSubmitted(true);
-          window.setTimeout(() => onSubmitLastChanceGuess(guessText, true), 150);
           return 0;
         }
         soundService.play('timer_warning');
@@ -110,7 +112,13 @@ export const RevealAndResultsPhase: React.FC<RevealAndResultsPhaseProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [session.phase, guessSubmitted, guessText, onSubmitLastChanceGuess]);
+  }, [session.phase, guessSubmitted]);
+
+  useEffect(() => {
+    if (session.phase !== 'LAST_CHANCE_GUESS' || guessSubmitted || guessSeconds > 0) return;
+    setGuessSubmitted(true);
+    onSubmitLastChanceGuess(guessTextRef.current, true);
+  }, [session.phase, guessSubmitted, guessSeconds, onSubmitLastChanceGuess]);
 
   useEffect(() => {
     if (session.phase === 'ROUND_RESULTS' && round?.outcome) {

@@ -9,8 +9,14 @@ export interface AIGenerationResult {
   warnings: string[];
 }
 
+function stripJsonCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+}
+
 /**
- * Optional browser-side AI Word-Pack Generator.
+ * Optional client-side AI Word-Pack Generator.
  * API key is strictly held in memory during the call and NEVER persisted or hardcoded.
  */
 export async function generateAIWordPack(params: {
@@ -25,6 +31,9 @@ export async function generateAIWordPack(params: {
 
   if (!cleanTheme) {
     throw new Error('Please enter a theme for the AI word pack.');
+  }
+  if (cleanTheme.length > 80) {
+    throw new Error('Theme must be 80 characters or fewer.');
   }
   if (!cleanKey) {
     throw new Error('An API key is required for AI generation.');
@@ -46,53 +55,85 @@ Return strictly valid JSON matching this schema:
   ]
 }`;
 
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 25000);
   let rawText = '';
 
-  if (params.provider === 'gemini') {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
-    });
-    if (!res.ok) {
-      throw new Error(`Gemini API request failed (${res.status}). Verify your key and quota.`);
+  try {
+    if (params.provider === 'gemini') {
+      const endpoint =
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cleanKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Gemini rejected the API key. Check your key permissions and try again.');
+        }
+        if (res.status === 429) {
+          throw new Error('Gemini rate limit reached. Wait a moment before trying again.');
+        }
+        throw new Error(`Gemini API request failed (HTTP ${res.status}).`);
+      }
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    } else {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cleanKey}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'You output strict JSON word packs for a party game.' },
+            { role: 'user', content: prompt }
+          ]
+        })
+      });
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('OpenAI rejected the API key. Check your key and try again.');
+        }
+        if (res.status === 429) {
+          throw new Error('OpenAI rate limit or quota reached. Try again later.');
+        }
+        throw new Error(`OpenAI API request failed (HTTP ${res.status}).`);
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      rawText = data.choices?.[0]?.message?.content ?? '';
     }
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-  } else {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cleanKey}`
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: 'You output strict JSON word packs for a party game.' },
-          { role: 'user', content: prompt }
-        ]
-      })
-    });
-    if (!res.ok) {
-      throw new Error(`OpenAI API request failed (${res.status}). Verify your key and quota.`);
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Request timed out after 25 seconds. Check your connection and try again.');
     }
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    rawText = data.choices?.[0]?.message?.content ?? '';
+    if (err instanceof Error && (err.message.includes('Gemini') || err.message.includes('OpenAI'))) {
+      throw err;
+    }
+    throw new Error('Network error while contacting the AI provider. Check internet access.');
+  } finally {
+    globalThis.clearTimeout(timeoutId);
   }
 
   let parsed: { name?: string; description?: string; words?: Array<Record<string, unknown>> };
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(stripJsonCodeFences(rawText));
   } catch {
     throw new Error('The AI provider returned invalid JSON.');
   }
