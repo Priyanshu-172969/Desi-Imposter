@@ -4,6 +4,7 @@ import App from '../App';
 import { RoleDistributionPhase } from '../components/game/RoleDistributionPhase';
 import { HowToPlayScreen } from '../components/screens/HowToPlayScreen';
 import { OnboardingScreen } from '../components/screens/OnboardingScreen';
+import { SettingsScreen } from '../components/screens/SettingsScreen';
 import { WordPacksScreen } from '../components/screens/WordPacksScreen';
 import { BUILT_IN_WORDS } from '../data/words';
 import { createDefaultGameConfig, DEFAULT_USER_SETTINGS } from '../engine/constants';
@@ -13,6 +14,7 @@ import {
   startNewRound
 } from '../engine/gameSessionEngine';
 import { TRANSLATIONS } from '../i18n/translations';
+import * as storageService from '../services/storage';
 import { saveUserSettings } from '../services/storage';
 import type { GameSession } from '../types/game';
 
@@ -271,5 +273,130 @@ describe('Redesign UI & Privacy Regression Tests', () => {
       <HowToPlayScreen t={TRANSLATIONS.hi} onReplayOnboarding={vi.fn()} onBack={vi.fn()} />
     );
     expect(screen.getByText(TRANSLATIONS.hi.howToPlay.replayOnboarding)).toBeInTheDocument();
+  });
+
+  function makeJsonFile(contents: string, name = 'backup.json'): File {
+    const file = new File([contents], name, { type: 'application/json' });
+    Object.defineProperty(file, 'text', {
+      configurable: true,
+      value: () => Promise.resolve(contents)
+    });
+    return file;
+  }
+
+  function renderSettingsImport(
+    lang: 'en' | 'hi' = 'en',
+    onReloadAfterImport = vi.fn().mockResolvedValue(undefined)
+  ) {
+    const t = TRANSLATIONS[lang];
+    const { container } = render(
+      <SettingsScreen
+        t={t}
+        settings={{ ...DEFAULT_USER_SETTINGS, language: lang }}
+        onUpdateSettings={vi.fn()}
+        onClearAllData={vi.fn().mockResolvedValue(undefined)}
+        onReloadAfterImport={onReloadAfterImport}
+        onBack={vi.fn()}
+      />
+    );
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    return { t, fileInput, onReloadAfterImport };
+  }
+
+  it('SettingsScreen imports a valid backup, reloads app data, and shows success status', async () => {
+    const { t, fileInput, onReloadAfterImport } = renderSettingsImport('en');
+    const validPayload = JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      settings: { ...DEFAULT_USER_SETTINGS, language: 'en' },
+      data: {
+        playerGroups: [],
+        customPacks: [],
+        usedWordHistory: {},
+        activeSession: null,
+        completedSessions: []
+      }
+    });
+
+    fireEvent.change(fileInput, { target: { files: [makeJsonFile(validPayload)] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusBackupImported);
+    });
+    expect(onReloadAfterImport).toHaveBeenCalledTimes(1);
+  });
+
+  it('SettingsScreen rejects malformed JSON without reloading or showing success status', async () => {
+    const { t, fileInput, onReloadAfterImport } = renderSettingsImport('en');
+
+    fireEvent.change(fileInput, { target: { files: [makeJsonFile('{not valid json')] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusImportFailed);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/Could not parse backup JSON/i);
+    expect(screen.queryByText(t.settings.statusBackupImported)).not.toBeInTheDocument();
+    expect(onReloadAfterImport).not.toHaveBeenCalled();
+  });
+
+  it('SettingsScreen rejects invalid backup structure without reloading or showing success status', async () => {
+    const { t, fileInput, onReloadAfterImport } = renderSettingsImport('en');
+
+    fireEvent.change(fileInput, { target: { files: [makeJsonFile('{"invalid":"payload"}')] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusImportFailed);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/Invalid backup format/i);
+    expect(screen.queryByText(t.settings.statusBackupImported)).not.toBeInTheDocument();
+    expect(onReloadAfterImport).not.toHaveBeenCalled();
+  });
+
+  it('SettingsScreen rejects unsupported future schema version without reloading or showing success status', async () => {
+    const { t, fileInput, onReloadAfterImport } = renderSettingsImport('en');
+    const futurePayload = JSON.stringify({
+      schemaVersion: 99,
+      data: { playerGroups: [] }
+    });
+
+    fireEvent.change(fileInput, { target: { files: [makeJsonFile(futurePayload)] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusImportFailed);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/Backup schema version 99 is newer than supported/i);
+    expect(screen.queryByText(t.settings.statusBackupImported)).not.toBeInTheDocument();
+    expect(onReloadAfterImport).not.toHaveBeenCalled();
+  });
+
+  it('SettingsScreen shows result.error cleanly and skips reload on importFullBackup ok: false and catches file read errors', async () => {
+    vi.spyOn(storageService, 'importFullBackup').mockResolvedValue({
+      ok: false,
+      error: 'Simulated storage failure.'
+    });
+    const { t, fileInput, onReloadAfterImport } = renderSettingsImport('hi');
+
+    fireEvent.change(fileInput, { target: { files: [makeJsonFile('{}')] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusImportFailed);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Simulated storage failure.');
+    expect(screen.queryByText(t.settings.statusBackupImported)).not.toBeInTheDocument();
+    expect(onReloadAfterImport).not.toHaveBeenCalled();
+
+    // Verify try/catch path for file-reading errors
+    const unreadableFile = makeJsonFile('');
+    Object.defineProperty(unreadableFile, 'text', {
+      configurable: true,
+      value: () => Promise.reject(new Error('Disk read failed'))
+    });
+    fireEvent.change(fileInput, { target: { files: [unreadableFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t.settings.statusImportFailed);
+    });
+    expect(screen.queryByText(t.settings.statusBackupImported)).not.toBeInTheDocument();
+    expect(onReloadAfterImport).not.toHaveBeenCalled();
   });
 });

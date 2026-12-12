@@ -45,7 +45,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleImportBackup = async (file: File) => {
     try {
       const text = await file.text();
-      await importFullBackup(text);
+      const result = await importFullBackup(text);
+      if (!result.ok) {
+        setStatusMessage({
+          text: result.error
+            ? `${t.settings.statusImportFailed} (${result.error})`
+            : t.settings.statusImportFailed,
+          tone: 'error'
+        });
+        return;
+      }
       await onReloadAfterImport();
       setStatusMessage({ text: t.settings.statusBackupImported, tone: 'ok' });
     } catch {
