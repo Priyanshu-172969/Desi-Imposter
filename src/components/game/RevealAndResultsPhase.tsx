@@ -17,7 +17,7 @@ import { generateSessionAwards, getTournamentStandings } from '../../engine/scor
 import type { UITranslations } from '../../i18n/translations';
 import { hapticService } from '../../services/haptics';
 import { soundService } from '../../services/audio';
-import type { GameSession, LanguageCode } from '../../types/game';
+import type { GameSession, LanguageCode, RoleType } from '../../types/game';
 
 interface RevealAndResultsPhaseProps {
   t: UITranslations;
@@ -71,6 +71,23 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
   // Confirmation & sharing
   const [confirmExit, setConfirmExit] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
+
+  const getRoleLabel = (role: RoleType): string => {
+    switch (role) {
+      case 'imposter':
+        return t.game.imposterRoleLabel;
+      case 'undercover':
+        return t.game.undercoverRoleLabel;
+      case 'mr_white':
+        return t.game.mrWhiteRoleLabel;
+      case 'jester':
+        return t.game.jesterRoleLabel;
+      case 'detective':
+        return t.game.detectiveRoleLabel;
+      default:
+        return t.game.civilianRoleLabel;
+    }
+  };
 
   useEffect(() => {
     guessTextRef.current = guessText;
@@ -159,12 +176,12 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
         style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 20, minHeight: '88dvh' }}
       >
         {revealStep === 'countdown' ? (
-          <div className="surface-card" style={{ width: '100%', padding: 36 }}>
-            <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
+          <div className="surface-dossier" style={{ width: '100%', padding: 34 }}>
+            <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
               {t.game.revealCountdown}
             </div>
             <h2 style={{ fontSize: '1.8rem', marginBottom: 18 }}>
-              {elimPlayer ? `${elimPlayer.avatar} ${elimPlayer.name}` : 'Deadlock Tie!'}
+              {elimPlayer ? `${elimPlayer.avatar} ${elimPlayer.name}` : t.game.tieTitle}
             </h2>
             <div className="tabular-nums" style={{ fontSize: '3.6rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
               {countdownNum}
@@ -175,15 +192,15 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
               style={{ marginTop: 18 }}
               onClick={() => setRevealStep('revealed')}
             >
-              Skip Animation
+              {t.game.skipAnimation}
             </button>
           </div>
         ) : (
           <motion.div
             initial={reducedMotion ? { opacity: 1 } : { opacity: 0, rotateY: 90 }}
             animate={{ opacity: 1, rotateY: 0 }}
-            transition={{ duration: 0.45 }}
-            className="surface-card"
+            transition={{ duration: 0.42 }}
+            className="surface-dossier"
             style={{
               width: '100%',
               padding: '30px 22px',
@@ -196,28 +213,29 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
           >
             {elimPlayer && elimAssignment ? (
               <>
-                <div style={{ fontSize: '3rem' }}>{elimPlayer.avatar}</div>
-                <h2 style={{ fontSize: '1.6rem' }}>{elimPlayer.name} was...</h2>
+                <div style={{ fontSize: '3.2rem', lineHeight: 1 }}>{elimPlayer.avatar}</div>
+                <h2 style={{ fontSize: '1.6rem' }}>
+                  {elimPlayer.name} {t.game.wasSuffix}
+                </h2>
                 <div
                   style={{
-                    fontSize: '2.1rem',
+                    fontSize: '2.15rem',
                     fontWeight: 800,
                     fontFamily: 'var(--font-display)',
                     color: roleColor,
                     textTransform: 'uppercase'
                   }}
                 >
-                  {elimAssignment.role.replace('_', ' ')}
+                  {getRoleLabel(elimAssignment.role)}
                 </div>
               </>
             ) : (
               <>
                 <Sparkles size={40} color="var(--accent-gold)" />
-                <h2 style={{ fontSize: '1.5rem' }}>Repeated Tie — Nobody Eliminated!</h2>
+                <h2 style={{ fontSize: '1.5rem' }}>{t.game.repeatedTieTitle}</h2>
               </>
             )}
 
-            {/* Show vote tallies */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
               {Object.entries(round.voteTallies).map(([pid, count]) => {
                 const pl = session.players.find((p) => p.id === pid);
@@ -235,7 +253,7 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
               style={{ width: '100%', marginTop: 10 }}
               onClick={onContinueAfterReveal}
             >
-              Continue
+              {t.game.continuePlain}
             </button>
           </motion.div>
         )}
@@ -249,6 +267,8 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
     const isMrWhite =
       round.eliminatedPlayerId &&
       round.assignments[round.eliminatedPlayerId]?.role === 'mr_white';
+    const maxGuessSec = Math.max(1, session.config.wordStealTimerSeconds);
+    const pct = Math.max(0, Math.min(100, (guessSeconds / maxGuessSec) * 100));
 
     return (
       <div
@@ -256,7 +276,7 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
         style={{ justifyContent: 'center', gap: 18, minHeight: '86dvh' }}
       >
         <div
-          className="surface-card"
+          className="surface-dossier"
           style={{
             padding: 26,
             borderColor: isMrWhite ? 'var(--accent-gold)' : 'var(--accent-crimson)',
@@ -270,22 +290,33 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
             <Zap size={14} /> {isMrWhite ? t.game.mrWhiteChance : t.game.oneLastChance}
           </span>
 
-          <h2 style={{ fontSize: '1.55rem' }}>
-            {elimPlayer?.avatar} {elimPlayer?.name}, guess the secret word!
+          <h2 style={{ fontSize: '1.52rem' }}>
+            {elimPlayer?.avatar} {elimPlayer?.name}, {t.game.guessSecretPrompt}
           </h2>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Category: <strong>{round.categoryName}</strong>. You have one single attempt!
+            {t.game.categoryLabel}: <strong>{round.categoryName}</strong> · {t.game.singleAttemptHint}
           </p>
 
           <div
             className="tabular-nums"
             style={{
-              fontSize: '2.6rem',
+              fontSize: '2.7rem',
               fontWeight: 800,
-              color: guessSeconds <= 3 ? 'var(--accent-crimson)' : 'var(--accent-gold)'
+              color: guessSeconds <= 3 ? 'var(--accent-crimson)' : 'var(--accent-gold)',
+              lineHeight: 1.05
             }}
           >
             {guessSeconds}s
+          </div>
+
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{
+                width: `${pct}%`,
+                background: guessSeconds <= 3 ? 'var(--accent-crimson)' : 'var(--accent-gold)'
+              }}
+            />
           </div>
 
           <form
@@ -295,12 +326,12 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
               setGuessSubmitted(true);
               onSubmitLastChanceGuess(guessText, false);
             }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}
           >
             <input
               type="text"
               className="input-field"
-              placeholder="Type your final guess..."
+              placeholder={t.game.typeFinalGuess}
               value={guessText}
               onChange={(e) => setGuessText(e.target.value)}
               disabled={guessSubmitted || guessSeconds <= 0}
@@ -328,7 +359,7 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
     return (
       <div className="screen-container" style={{ gap: 16 }}>
         <div
-          className="surface-card"
+          className="surface-dossier"
           style={{
             textAlign: 'center',
             padding: '22px 18px',
@@ -340,28 +371,28 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
                   : 'var(--accent-crimson)'
           }}
         >
-          <span className="pill-badge" style={{ marginBottom: 10 }}>
-            Round {round.roundNumber} Complete
+          <span className="pill-badge tabular-nums" style={{ marginBottom: 10 }}>
+            {t.common.roundWord} {round.roundNumber} {t.game.roundCompleteBadge}
           </span>
           <h1 style={{ fontSize: '1.6rem', marginBottom: 8 }}>{outcome.headline}</h1>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.45 }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.48 }}>
             {outcome.explanation}
           </p>
 
           <div
             className="surface-elevated"
-            style={{ marginTop: 16, padding: 14, display: 'flex', justifyContent: 'space-around', gap: 10, flexWrap: 'wrap' }}
+            style={{ marginTop: 16, padding: 14, display: 'flex', justifyContent: 'space-around', gap: 12, flexWrap: 'wrap' }}
           >
             <div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>SECRET WORD</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-cyan)' }}>
+              <div className="section-kicker">{t.game.secretWordLabel}</div>
+              <div style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--accent-cyan)', marginTop: 2 }}>
                 {round.wordEntry.word}
               </div>
             </div>
             {session.config.mode === 'undercover' && (
               <div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>DECOY WORD</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
+                <div className="section-kicker">{t.game.decoyWordLabel}</div>
+                <div style={{ fontSize: '1.22rem', fontWeight: 800, color: 'var(--accent-gold)', marginTop: 2 }}>
                   {round.wordEntry.decoyWord}
                 </div>
               </div>
@@ -371,7 +402,7 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
 
         {/* Role Dossier Recap */}
         <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h3 style={{ fontSize: '0.96rem', color: 'var(--text-secondary)' }}>Round Roles & Points</h3>
+          <h3 style={{ fontSize: '0.98rem', color: 'var(--text-secondary)' }}>{t.game.roundRolesPoints}</h3>
           {session.players.map((p) => {
             const role = round.assignments[p.id]?.role ?? 'civilian';
             const delta = outcome.scoreDeltas[p.id] ?? 0;
@@ -379,21 +410,21 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
               <div
                 key={p.id}
                 className="surface-elevated"
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px' }}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 12px', flexWrap: 'wrap' }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
                   <span>{p.avatar}</span>
                   <span style={{ fontWeight: 700 }}>{p.name}</span>
                   <span
-                    className={`pill-badge ${role === 'imposter' || role === 'undercover'
-                      ? 'pill-crimson'
-                      : role === 'civilian'
-                        ? 'pill-cyan'
-                        : 'pill-gold'
-                      }`}
-                    style={{ textTransform: 'capitalize' }}
+                    className={`pill-badge ${
+                      role === 'imposter' || role === 'undercover'
+                        ? 'pill-crimson'
+                        : role === 'civilian'
+                          ? 'pill-cyan'
+                          : 'pill-gold'
+                    }`}
                   >
-                    {role.replace('_', ' ')}
+                    {getRoleLabel(role)}
                   </span>
                 </div>
                 <span
@@ -412,8 +443,11 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
 
         {/* Live Tournament Standings */}
         <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h3 style={{ fontSize: '0.96rem', color: 'var(--text-secondary)' }}>
-            Scoreboard {session.targetRounds ? `(${session.roundHistory.length}/${session.targetRounds})` : '(Endless)'}
+          <h3 style={{ fontSize: '0.98rem', color: 'var(--text-secondary)' }}>
+            {t.game.scoreboardTitle}{' '}
+            <span className="tabular-nums">
+              ({session.targetRounds ? `${session.roundHistory.length}/${session.targetRounds}` : t.game.endlessTag})
+            </span>
           </h3>
           {standings.sortedPlayers.map(({ player, score }, idx) => (
             <div
@@ -423,12 +457,12 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '8px 12px',
-                borderColor: idx === 0 && score.points > 0 ? 'rgba(255,184,0,0.4)' : undefined
+                padding: '10px 12px',
+                borderColor: idx === 0 && score.points > 0 ? 'var(--accent-gold-border)' : undefined
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="tabular-nums" style={{ width: 20, color: 'var(--text-muted)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span className="tabular-nums" style={{ width: 24, color: 'var(--text-muted)' }}>
                   #{idx + 1}
                 </span>
                 <span>{player.avatar}</span>
@@ -436,7 +470,7 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
                 {idx === 0 && score.points > 0 && <Crown size={14} color="var(--accent-gold)" />}
               </div>
               <span className="tabular-nums" style={{ fontWeight: 800, fontSize: '1.05rem' }}>
-                {score.points} pts
+                {score.points} {t.common.ptsUnit}
               </span>
             </div>
           ))}
@@ -453,22 +487,22 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
             </button>
           )}
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {!isTournamentOver && session.roundHistory.length > 0 && (
               <button
                 type="button"
                 className="btn btn-secondary"
-                style={{ flex: 1 }}
+                style={{ flex: '1 1 130px' }}
                 onClick={onViewTournamentResults}
               >
-                Finish Early
+                {t.game.finishEarly}
               </button>
             )}
             {!confirmExit ? (
               <button
                 type="button"
                 className="btn btn-ghost"
-                style={{ flex: 1 }}
+                style={{ flex: '1 1 130px' }}
                 onClick={() => setConfirmExit(true)}
               >
                 <Home size={16} /> {t.game.backHome}
@@ -477,10 +511,10 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
               <button
                 type="button"
                 className="btn btn-crimson"
-                style={{ flex: 1 }}
+                style={{ flex: '1 1 130px' }}
                 onClick={onBackHome}
               >
-                Confirm Exit Session
+                {t.game.confirmExitSession}
               </button>
             )}
           </div>
@@ -519,36 +553,39 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
   return (
     <div className="screen-container" style={{ gap: 18 }}>
       <div
-        className="surface-card"
+        className="surface-dossier"
         style={{
           textAlign: 'center',
           padding: '28px 20px',
           borderColor: 'var(--accent-gold)',
-          background: 'linear-gradient(160deg, rgba(255,184,0,0.14), var(--bg-secondary))'
+          background: 'linear-gradient(160deg, var(--accent-gold-dim), var(--bg-secondary) 65%)'
         }}
       >
         <Crown size={44} color="var(--accent-gold)" style={{ marginBottom: 8 }} />
-        <span className="pill-badge pill-gold" style={{ marginBottom: 8 }}>
-          {session.roundHistory.length} Round{session.roundHistory.length > 1 ? 's' : ''} Played
-        </span>
+        <div>
+          <span className="pill-badge pill-gold tabular-nums" style={{ marginBottom: 10 }}>
+            {session.roundHistory.length}{' '}
+            {session.roundHistory.length > 1 ? t.common.roundsWord : t.common.roundWord}
+          </span>
+        </div>
         {standings.isTie ? (
           <>
-            <h1 style={{ fontSize: '1.65rem' }}>It&apos;s a Championship Tie!</h1>
-            <p style={{ margin: '6px 0 12px', color: 'var(--text-secondary)' }}>
-              {standings.leaders.map((l) => `${l.avatar} ${l.name}`).join(' & ')} share the top spot with{' '}
-              <strong>{standings.topScore} pts</strong>.
+            <h1 style={{ fontSize: '1.65rem' }}>{t.game.championshipTie}</h1>
+            <p style={{ margin: '6px 0 14px', color: 'var(--text-secondary)' }}>
+              {standings.leaders.map((l) => `${l.avatar} ${l.name}`).join(' & ')} —{' '}
+              {t.game.tieShareTop} <strong>{standings.topScore} {t.common.ptsUnit}</strong>
             </p>
             <button type="button" className="btn btn-gold" onClick={onPlayTieBreakerRound}>
-              <ShieldAlert size={17} /> Play Tie-Breaker Round
+              <ShieldAlert size={17} /> {t.game.playTieBreaker}
             </button>
           </>
         ) : (
           <>
             <h1 style={{ fontSize: '1.8rem' }}>
-              {standings.leaders[0]?.avatar} {standings.leaders[0]?.name} Wins!
+              {standings.leaders[0]?.avatar} {standings.leaders[0]?.name} {t.game.winsSuffix}
             </h1>
             <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)' }}>
-              Master of bluff & deduction with <strong>{standings.topScore} points</strong>
+              {t.game.masterOfBluff} <strong>{standings.topScore} {t.common.ptsUnit}</strong>
             </p>
           </>
         )}
@@ -556,51 +593,58 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
 
       {/* Final Scoreboard */}
       <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h2 style={{ fontSize: '1.06rem' }}>Final Standings</h2>
+        <h2 style={{ fontSize: '1.08rem' }}>{t.game.finalStandings}</h2>
         {standings.sortedPlayers.map(({ player, score }, idx) => (
           <div
             key={player.id}
             className="surface-elevated"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px' }}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 12px' }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700 }}>
                 #{idx + 1} {player.avatar} {player.name}
               </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                {score.wins} wins · {score.imposterRounds} imposter · {score.imposterEscapes} escapes · {score.timesSuspected} suspected
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                {score.wins} {t.game.winsStat} · {score.imposterRounds} {t.game.imposterStat} ·{' '}
+                {score.imposterEscapes} {t.game.escapesStat} · {score.timesSuspected} {t.game.suspectedStat}
               </div>
             </div>
-            <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
+            <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-gold)', flexShrink: 0 }}>
               {score.points}
             </div>
           </div>
         ))}
       </section>
 
-      {/* Awards */}
+      {/* Awards (Real Session Data Only) */}
       {awards.length > 0 && (
         <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 style={{ fontSize: '1.06rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Award size={18} color="var(--accent-gold)" /> Session Awards
+          <h2 style={{ fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Award size={18} color="var(--accent-gold)" /> {t.game.sessionAwards}
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
             {awards.map((award) => (
               <div
                 key={award.id}
                 className="surface-elevated"
-                style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6, borderColor: 'rgba(255,184,0,0.28)' }}
+                style={{
+                  padding: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  borderColor: 'var(--accent-gold-border)'
+                }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontWeight: 800, color: 'var(--accent-gold)', fontSize: '0.92rem' }}>
                     {language === 'hi' ? award.titleHi : award.title}
                   </span>
-                  <span className="pill-badge">{award.metricLabel}</span>
+                  <span className="pill-badge tabular-nums">{award.metricLabel}</span>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
                   {award.playerAvatar} {award.playerName}
                 </div>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   {language === 'hi' ? award.descriptionHi : award.description}
                 </p>
               </div>
@@ -613,15 +657,15 @@ const RevealAndResultsInner: React.FC<RevealAndResultsPhaseProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button type="button" className="btn btn-secondary" onClick={handleCopyShare}>
           <Share2 size={17} />
-          {copiedShare ? 'Result Card Copied!' : 'Copy Shareable Result Card'}
+          {copiedShare ? t.game.resultCopied : t.game.copyShareResult}
         </button>
 
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn btn-primary btn-lg" style={{ flex: 2 }} onClick={onPlayAgain}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-primary btn-lg" style={{ flex: '2 1 180px' }} onClick={onPlayAgain}>
             <RotateCcw size={18} /> {t.game.playAgain}
           </button>
-          <button type="button" className="btn btn-secondary btn-lg" style={{ flex: 1 }} onClick={onChangePlayers}>
-            Setup
+          <button type="button" className="btn btn-secondary btn-lg" style={{ flex: '1 1 110px' }} onClick={onChangePlayers}>
+            {t.common.setup}
           </button>
         </div>
 

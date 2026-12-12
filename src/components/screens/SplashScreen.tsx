@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { DesiImposterLogo } from '../ui/BrandArtwork';
+import { DesiImposterLockup } from '../ui/BrandArtwork';
 import type { UITranslations } from '../../i18n/translations';
 
 interface SplashScreenProps {
@@ -30,57 +30,33 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       }}
     >
       <motion.div
-        initial={reducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.88, y: 12 }}
+        initial={reducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.92, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}
+        transition={{ duration: 0.42, ease: 'easeOut' }}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 20,
+          maxWidth: 360,
+          width: '100%'
+        }}
       >
-        <div
-          style={{
-            padding: 12,
-            borderRadius: 34,
-            background: 'radial-gradient(circle, rgba(0,229,255,0.14), rgba(255,46,84,0.08), transparent 72%)'
-          }}
-        >
-          <DesiImposterLogo size={96} />
-        </div>
-
-        <div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(2rem, 6vw, 2.8rem)',
-              fontWeight: 800,
-              letterSpacing: '0.06em'
-            }}
-          >
-            {t.appName}
-          </h1>
-          <p
-            style={{
-              margin: '8px 0 0',
-              color: 'var(--accent-gold)',
-              fontWeight: 600,
-              fontSize: '0.98rem',
-              letterSpacing: '0.03em'
-            }}
-          >
-            {t.tagline}
-          </p>
-        </div>
+        <DesiImposterLockup appName={t.appName} tagline={t.tagline} size="hero" />
 
         <div
           style={{
-            marginTop: 24,
+            marginTop: 12,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 10
+            gap: 10,
+            width: '100%'
           }}
         >
           <div
             style={{
-              width: 140,
+              width: 156,
               height: 4,
               borderRadius: 999,
               background: 'var(--bg-elevated)',
@@ -93,11 +69,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               transition={{ duration: reducedMotion ? 0.25 : 1.1, ease: 'easeInOut' }}
               style={{
                 height: '100%',
-                background: 'linear-gradient(90deg, var(--accent-cyan), var(--accent-crimson))'
+                background: 'linear-gradient(90deg, var(--accent-cyan), var(--accent-gold), var(--accent-crimson))'
               }}
             />
           </div>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             {t.splashLoading}
           </span>
         </div>

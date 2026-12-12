@@ -3,35 +3,50 @@
     android:height="108dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
-    <!-- Subtle inner ring -->
+    <!-- Subtle inner ring inside adaptive safe-zone -->
     <path
         android:pathData="M60,24 A36,36 0 1,0 60,96 A36,36 0 1,0 60,24 Z"
         android:fillColor="#111526"
         android:strokeColor="#00E5FF"
-        android:strokeAlpha="0.3"
+        android:strokeAlpha="0.26"
         android:strokeWidth="1.5" />
-    <!-- Spy Mask Silhouette -->
-    <path
-        android:pathData="M32,55 C32,43 44,35 60,35 C76,35 88,43 88,55 C88,64 81,71 72,73 L67,84 C65,88 63,90 60,90 C57,90 55,88 53,84 L48,73 C39,71 32,64 32,55 Z"
-        android:fillColor="#171D31"
-        android:strokeColor="#F5F7FF"
-        android:strokeWidth="2.4" />
-    <!-- Civilian Cyan Eye -->
-    <path
-        android:pathData="M41,54 C44,50 51,50 54,54 C51,58 44,58 41,54 Z"
-        android:fillColor="#00E5FF" />
-    <!-- Imposter Crimson Eye -->
-    <path
-        android:pathData="M66,54 C69,50 76,50 79,54 C76,58 69,58 66,54 Z"
-        android:fillColor="#FF2E54" />
     <!-- Amber Gold Crest Diamond -->
     <path
         android:pathData="M60,21 L64.5,28 L60,35 L55.5,28 Z"
         android:fillColor="#FFB800" />
+    <!-- Left (Civilian) Mask Half -->
+    <path
+        android:pathData="M60,34 C43,34 30,42 30,54 C30,63 37,70 46.5,72 L52,83 C54,87 57,89 60,89 Z"
+        android:fillColor="#171D31" />
+    <!-- Right (Imposter) Mask Half -->
+    <path
+        android:pathData="M60,34 C77,34 90,42 90,54 C90,63 83,70 73.5,72 L68,83 C66,87 63,89 60,89 Z"
+        android:fillColor="#1C1B33" />
+    <!-- Outer Mask Silhouette -->
+    <path
+        android:pathData="M30,54 C30,42 43,34 60,34 C77,34 90,42 90,54 C90,63 83,70 73.5,72 L68,83 C66,87 63,89 60,89 C57,89 54,87 52,83 L46.5,72 C37,70 30,63 30,54 Z"
+        android:strokeColor="#F5F7FF"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="round" />
+    <!-- Central Split Line -->
+    <path
+        android:pathData="M60,35 L60,88"
+        android:strokeColor="#F5F7FF"
+        android:strokeAlpha="0.3"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <!-- Civilian Cyan Eye -->
+    <path
+        android:pathData="M39,53 C42.8,48.5 50.2,48.5 54,53 C50.2,57.5 42.8,57.5 39,53 Z"
+        android:fillColor="#00E5FF" />
+    <!-- Imposter Crimson Eye -->
+    <path
+        android:pathData="M66,53 C69.8,48.5 77.2,48.5 81,53 C77.2,57.5 69.8,57.5 66,53 Z"
+        android:fillColor="#FF2E54" />
     <!-- Bluff Smirk -->
     <path
-        android:pathData="M53,69 C57,72.5 63,72.5 67,69"
+        android:pathData="M52,68 C56.5,72 63.5,72 68,68"
         android:strokeColor="#FFB800"
-        android:strokeWidth="2.4"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round" />
 </vector>

@@ -1,24 +1,14 @@
 import React, { useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Download,
-  Globe,
-  Palette,
-  Trash2,
-  Upload,
-  Volume2
-} from 'lucide-react';
+import { Download, Globe, Moon, Sliders, Sun, Trash2, Upload, Volume2 } from 'lucide-react';
 import type { UITranslations } from '../../i18n/translations';
 import { exportFullBackup, importFullBackup } from '../../services/storage';
 import type {
-  DifficultyFilter,
   GameMode,
   HintAssistance,
-  LanguageCode,
   UserSettings,
   VotingMethod
 } from '../../types/game';
+import { LoungeSwitch, ScreenHeader } from '../ui/GameLoungePrimitives';
 
 interface SettingsScreenProps {
   t: UITranslations;
@@ -38,13 +28,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onBack
 }) => {
   const [confirmClear, setConfirmClear] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
 
-  const patch = (p: Partial<UserSettings>) => {
-    onUpdateSettings({ ...settings, ...p });
-  };
-
-  const handleExport = async () => {
+  const handleExportBackup = async () => {
     const json = await exportFullBackup();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -53,197 +39,215 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     a.download = `desi-imposter-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setStatusMsg('Backup exported.');
+    setStatusMessage({ text: t.settings.statusBackupExported, tone: 'ok' });
   };
 
-  const handleImport = async (file: File) => {
-    const text = await file.text();
-    const res = await importFullBackup(text);
-    if (!res.ok) {
-      setStatusMsg(res.error ?? 'Import failed.');
-      return;
+  const handleImportBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      await importFullBackup(text);
+      await onReloadAfterImport();
+      setStatusMessage({ text: t.settings.statusBackupImported, tone: 'ok' });
+    } catch {
+      setStatusMessage({ text: t.settings.statusImportFailed, tone: 'error' });
     }
-    await onReloadAfterImport();
-    setStatusMsg('Backup imported successfully!');
+  };
+
+  const handleClearAll = async () => {
+    await onClearAllData();
+    setConfirmClear(false);
+    setStatusMessage({ text: t.settings.statusDataCleared, tone: 'ok' });
   };
 
   return (
     <div className="screen-container" style={{ gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack} aria-label="Back">
-          <ArrowLeft size={18} />
-        </button>
-        <h1 style={{ fontSize: '1.35rem' }}>{t.settings.title}</h1>
-      </div>
+      <ScreenHeader
+        title={t.settings.title}
+        subtitle={t.settings.subtitle}
+        backLabel={t.common.back}
+        onBack={onBack}
+      />
 
       {/* Appearance & Language */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Palette size={18} color="var(--accent-cyan)" /> {t.settings.appearance}
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <h2 style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Globe size={18} color="var(--accent-cyan)" />
+          {t.settings.appearance}
         </h2>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Globe size={16} /> {t.settings.language}
-          </span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {([
-              ['en', 'English'],
-              ['hi', 'हिन्दी']
-            ] as Array<[LanguageCode, string]>).map(([code, label]) => (
-              <button
-                key={code}
-                type="button"
-                className={`btn btn-sm ${settings.language === code ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => patch({ language: code })}
-              >
-                {label}
-              </button>
-            ))}
+        <div>
+          <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: 6 }}>
+            {t.settings.language}
           </div>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Theme</span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="segmented-group" role="group" aria-label={t.settings.language}>
             <button
               type="button"
-              className={`btn btn-sm ${settings.theme === 'dark' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => patch({ theme: 'dark' })}
+              aria-pressed={settings.language === 'en'}
+              className="segmented-item"
+              onClick={() => onUpdateSettings({ ...settings, language: 'en' })}
             >
-              {t.settings.themeDark}
+              English
             </button>
             <button
               type="button"
-              className={`btn btn-sm ${settings.theme === 'light' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => patch({ theme: 'light' })}
+              aria-pressed={settings.language === 'hi'}
+              className="segmented-item"
+              onClick={() => onUpdateSettings({ ...settings, language: 'hi' })}
             >
-              {t.settings.themeLight}
+              हिन्दी (Hindi)
             </button>
           </div>
         </div>
 
-        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-          <span>{t.settings.reducedMotion}</span>
-          <input
-            type="checkbox"
-            checked={settings.reducedMotion}
-            onChange={(e) => patch({ reducedMotion: e.target.checked })}
-          />
-        </label>
+        <div>
+          <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: 6 }}>
+            {t.settings.themeLabel}
+          </div>
+          <div className="segmented-group" role="group" aria-label={t.settings.themeLabel}>
+            <button
+              type="button"
+              aria-pressed={settings.theme === 'dark'}
+              className="segmented-item"
+              onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
+            >
+              <Moon size={16} /> {t.settings.themeDark}
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.theme === 'light'}
+              className="segmented-item"
+              onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
+            >
+              <Sun size={16} /> {t.settings.themeLight}
+            </button>
+          </div>
+        </div>
+
+        <LoungeSwitch
+          label={t.settings.reducedMotion}
+          checked={settings.reducedMotion}
+          onChange={(reducedMotion) => onUpdateSettings({ ...settings, reducedMotion })}
+        />
       </section>
 
       {/* Sound & Haptics */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Volume2 size={18} color="var(--accent-gold)" /> {t.settings.soundHaptics}
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <h2 style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+          <Volume2 size={18} color="var(--accent-gold)" />
+          {t.settings.soundHaptics}
         </h2>
 
-        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-          <span>{t.settings.soundEffects}</span>
-          <input
-            type="checkbox"
-            checked={settings.soundEnabled}
-            onChange={(e) => patch({ soundEnabled: e.target.checked })}
-          />
-        </label>
+        <LoungeSwitch
+          label={t.settings.soundEffects}
+          checked={settings.soundEnabled}
+          onChange={(soundEnabled) => onUpdateSettings({ ...settings, soundEnabled })}
+        />
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.88rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.88rem', fontWeight: 600, padding: '6px 0' }}>
           <span>
-            {t.settings.volume}: {Math.round(settings.soundVolume * 100)}%
+            {t.settings.volume}: <strong className="tabular-nums">{Math.round(settings.soundVolume * 100)}%</strong>
           </span>
           <input
             type="range"
+            className="range-slider"
             min={0}
             max={1}
             step={0.05}
             value={settings.soundVolume}
-            onChange={(e) => patch({ soundVolume: Number(e.target.value) })}
+            onChange={(e) => onUpdateSettings({ ...settings, soundVolume: Number(e.target.value) })}
           />
         </label>
 
-        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-          <span>{t.settings.ambience}</span>
-          <input
-            type="checkbox"
-            checked={settings.ambienceEnabled}
-            onChange={(e) => patch({ ambienceEnabled: e.target.checked })}
-          />
-        </label>
+        <LoungeSwitch
+          label={t.settings.ambience}
+          checked={settings.ambienceEnabled}
+          onChange={(ambienceEnabled) => onUpdateSettings({ ...settings, ambienceEnabled })}
+        />
 
-        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-          <span>{t.settings.haptics}</span>
-          <input
-            type="checkbox"
-            checked={settings.hapticsEnabled}
-            onChange={(e) => patch({ hapticsEnabled: e.target.checked })}
-          />
-        </label>
+        <LoungeSwitch
+          label={t.settings.haptics}
+          checked={settings.hapticsEnabled}
+          onChange={(hapticsEnabled) => onUpdateSettings({ ...settings, hapticsEnabled })}
+        />
       </section>
 
-      {/* Default Gameplay */}
+      {/* Default Gameplay Preferences */}
       <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: '1rem' }}>{t.settings.gameplay}</h2>
+        <h2 style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Sliders size={18} color="var(--accent-cyan)" />
+          {t.settings.gameplay}
+        </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Default Mode
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.defaultMode}
             <select
               className="input-field"
               value={settings.defaultMode}
-              onChange={(e) => patch({ defaultMode: e.target.value as GameMode })}
+              onChange={(e) => onUpdateSettings({ ...settings, defaultMode: e.target.value as GameMode })}
             >
-              <option value="classic">Classic</option>
-              <option value="undercover">Undercover</option>
-              <option value="chaos">Chaos</option>
+              <option value="classic">{t.home.classicName}</option>
+              <option value="undercover">{t.home.undercoverName}</option>
+              <option value="chaos">{t.home.chaosName}</option>
             </select>
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Default Voting
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.defaultVoting}
             <select
               className="input-field"
               value={settings.defaultVotingMethod}
-              onChange={(e) => patch({ defaultVotingMethod: e.target.value as VotingMethod })}
+              onChange={(e) =>
+                onUpdateSettings({ ...settings, defaultVotingMethod: e.target.value as VotingMethod })
+              }
             >
-              <option value="secret_ballot">Secret Ballot</option>
-              <option value="consensus">Group Consensus</option>
+              <option value="secret_ballot">{t.setup.secretBallot}</option>
+              <option value="consensus">{t.setup.consensusVote}</option>
             </select>
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Default Difficulty
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.defaultDifficulty}
             <select
               className="input-field"
               value={settings.defaultDifficulty}
-              onChange={(e) => patch({ defaultDifficulty: e.target.value as DifficultyFilter })}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  defaultDifficulty: e.target.value as UserSettings['defaultDifficulty']
+                })
+              }
             >
-              <option value="mixed">Mixed</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
+              <option value="mixed">{t.setup.diffMixed}</option>
+              <option value="easy">{t.setup.diffEasy}</option>
+              <option value="medium">{t.setup.diffMedium}</option>
+              <option value="hard">{t.setup.diffHard}</option>
             </select>
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Default Assistance
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.defaultAssistance}
             <select
               className="input-field"
               value={settings.defaultHintAssistance}
-              onChange={(e) => patch({ defaultHintAssistance: e.target.value as HintAssistance })}
+              onChange={(e) =>
+                onUpdateSettings({ ...settings, defaultHintAssistance: e.target.value as HintAssistance })
+              }
             >
-              <option value="hardcore">Hardcore</option>
-              <option value="standard">Standard</option>
-              <option value="assisted">Assisted</option>
+              <option value="hardcore">{t.setup.hardcore}</option>
+              <option value="standard">{t.setup.standard}</option>
+              <option value="assisted">{t.setup.assisted}</option>
             </select>
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Default Clue Timer
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.defaultClueTimer}
             <select
               className="input-field"
               value={settings.defaultClueTimer}
-              onChange={(e) => patch({ defaultClueTimer: Number(e.target.value) })}
+              onChange={(e) =>
+                onUpdateSettings({ ...settings, defaultClueTimer: Number(e.target.value) })
+              }
             >
               {[10, 15, 20, 30, 45].map((s) => (
                 <option key={s} value={s}>{s}s</option>
@@ -251,82 +255,107 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </select>
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
-            Max Players Limit
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
+            {t.settings.maxPlayersLimit}
             <select
               className="input-field"
               value={settings.maxPlayersLimit}
-              onChange={(e) => patch({ maxPlayersLimit: Number(e.target.value) })}
+              onChange={(e) =>
+                onUpdateSettings({ ...settings, maxPlayersLimit: Number(e.target.value) })
+              }
             >
-              {[8, 12, 16, 20].map((n) => (
-                <option key={n} value={n}>{n} Players</option>
+              {[8, 12, 16, 20].map((m) => (
+                <option key={m} value={m}>
+                  {m} {t.common.playersUnit}
+                </option>
               ))}
             </select>
           </label>
         </div>
       </section>
 
-      {/* Data & Storage */}
+      {/* Storage & Backup */}
       <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h2 style={{ fontSize: '1rem' }}>{t.settings.dataPrivacy}</h2>
+        <h2 style={{ fontSize: '1.05rem' }}>{t.settings.dataPrivacy}</h2>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={handleExport}>
-            <Download size={16} /> {t.settings.exportData}
+          <button type="button" className="btn btn-secondary" style={{ flex: '1 1 170px' }} onClick={handleExportBackup}>
+            <Download size={16} />
+            {t.settings.exportData}
           </button>
 
-          <label className="btn btn-secondary" style={{ flex: 1, cursor: 'pointer' }}>
-            <Upload size={16} /> {t.settings.importData}
+          <label className="btn btn-secondary" style={{ flex: '1 1 170px', cursor: 'pointer' }}>
+            <Upload size={16} />
+            {t.settings.importData}
             <input
               type="file"
               accept=".json,application/json"
               style={{ display: 'none' }}
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleImport(file);
+                const f = e.target.files?.[0];
+                if (f) void handleImportBackup(f);
               }}
             />
           </label>
         </div>
 
-        {!confirmClear ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ color: 'var(--accent-crimson)', borderColor: 'rgba(255,46,84,0.3)' }}
-            onClick={() => setConfirmClear(true)}
+        {statusMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              fontSize: '0.86rem',
+              fontWeight: 600,
+              color: statusMessage.tone === 'error' ? 'var(--accent-crimson)' : 'var(--accent-emerald)'
+            }}
           >
-            <Trash2 size={16} /> {t.settings.clearData}
-          </button>
-        ) : (
-          <div className="surface-elevated" style={{ padding: 12, borderColor: 'var(--accent-crimson)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--accent-crimson)', fontSize: '0.86rem' }}>
-              <AlertTriangle size={18} />
-              <span>This permanently deletes custom packs, stats, groups, and word history.</span>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={() => setConfirmClear(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-crimson btn-sm"
-                style={{ flex: 1 }}
-                onClick={async () => {
-                  await onClearAllData();
-                  setConfirmClear(false);
-                  setStatusMsg('All local data cleared.');
-                }}
-              >
-                Delete Everything
-              </button>
-            </div>
+            {statusMessage.text}
           </div>
         )}
 
-        {statusMsg && (
-          <div style={{ fontSize: '0.84rem', color: 'var(--accent-cyan)', fontWeight: 600 }}>
-            {statusMsg}
+        {!confirmClear ? (
+          <button
+            type="button"
+            className="btn btn-danger-ghost"
+            style={{ marginTop: 6 }}
+            onClick={() => setConfirmClear(true)}
+          >
+            <Trash2 size={16} />
+            {t.settings.clearData}
+          </button>
+        ) : (
+          <div
+            className="surface-elevated"
+            style={{
+              padding: 14,
+              borderColor: 'var(--accent-crimson-border)',
+              background: 'var(--accent-crimson-dim)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10
+            }}
+          >
+            <div style={{ fontSize: '0.86rem', color: 'var(--accent-crimson)', fontWeight: 600 }}>
+              {t.settings.deleteConfirmPrompt}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => setConfirmClear(false)}
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                className="btn btn-crimson"
+                style={{ flex: 1 }}
+                onClick={handleClearAll}
+              >
+                {t.settings.confirmDeleteAll}
+              </button>
+            </div>
           </div>
         )}
       </section>

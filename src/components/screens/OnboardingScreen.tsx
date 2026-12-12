@@ -18,77 +18,125 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [step, setStep] = useState<0 | 1 | 2>(0);
 
   const slides = [
-    { title: t.onboarding.slide1Title, body: t.onboarding.slide1Body, accent: 'var(--accent-cyan)' },
-    { title: t.onboarding.slide2Title, body: t.onboarding.slide2Body, accent: 'var(--accent-gold)' },
-    { title: t.onboarding.slide3Title, body: t.onboarding.slide3Body, accent: 'var(--accent-crimson)' }
+    {
+      title: t.onboarding.slide1Title,
+      body: t.onboarding.slide1Body,
+      pillClass: 'pill-cyan'
+    },
+    {
+      title: t.onboarding.slide2Title,
+      body: t.onboarding.slide2Body,
+      pillClass: 'pill-gold'
+    },
+    {
+      title: t.onboarding.slide3Title,
+      body: t.onboarding.slide3Body,
+      pillClass: 'pill-crimson'
+    }
   ];
 
   const current = slides[step];
 
   return (
-    <div className="screen-container" style={{ justifyContent: 'space-between', minHeight: '92dvh' }}>
+    <div className="screen-container" style={{ justifyContent: 'space-between', minHeight: '92dvh', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onComplete}>
           {t.onboarding.skip}
         </button>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
+      {reducedMotion ? (
+        <div
           key={step}
-          initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -20 }}
-          transition={{ duration: 0.24 }}
-          className="surface-card"
+          className="surface-dossier"
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             textAlign: 'center',
-            padding: '32px 24px',
-            gap: 24
+            padding: '28px 20px',
+            gap: 22
           }}
         >
-          <OnboardingIllustration slide={step} />
+          <OnboardingIllustration slide={step} reducedMotion={reducedMotion} />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <span
-              className="pill-badge"
-              style={{ alignSelf: 'center', color: current.accent, borderColor: current.accent }}
-            >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 420 }}>
+            <span className={`pill-badge tabular-nums ${current.pillClass}`} style={{ alignSelf: 'center' }}>
               0{step + 1} / 03
             </span>
-            <h2 style={{ fontSize: '1.48rem', lineHeight: 1.25 }}>{current.title}</h2>
+            <h1 style={{ fontSize: 'clamp(1.32rem, 4.5vw, 1.56rem)', lineHeight: 1.28 }}>
+              {current.title}
+            </h1>
             <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.55, fontSize: '0.96rem' }}>
               {current.body}
             </p>
           </div>
-        </motion.div>
-      </AnimatePresence>
+        </div>
+      ) : (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -18 }}
+            transition={{ duration: 0.22 }}
+            className="surface-dossier"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              padding: '28px 20px',
+              gap: 22
+            }}
+          >
+            <OnboardingIllustration slide={step} reducedMotion={reducedMotion} />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-          {[0, 1, 2].map((i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Slide ${i + 1}`}
-              onClick={() => setStep(i as 0 | 1 | 2)}
-              style={{
-                width: step === i ? 28 : 8,
-                height: 8,
-                borderRadius: 999,
-                border: 'none',
-                background: step === i ? 'var(--accent-cyan)' : 'var(--border-strong)',
-                cursor: 'pointer',
-                transition: 'width 0.2s ease'
-              }}
-            />
-          ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 420 }}>
+              <span className={`pill-badge tabular-nums ${current.pillClass}`} style={{ alignSelf: 'center' }}>
+                0{step + 1} / 03
+              </span>
+              <h1 style={{ fontSize: 'clamp(1.32rem, 4.5vw, 1.56rem)', lineHeight: 1.28 }}>
+                {current.title}
+              </h1>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.55, fontSize: '0.96rem' }}>
+                {current.body}
+              </p>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div
+          style={{ display: 'flex', justifyContent: 'center', gap: 4 }}
+          role="group"
+          aria-label={t.onboarding.slideIndicatorPrefix}
+        >
+          {[0, 1, 2].map((i) => {
+            const active = step === i;
+            return (
+              <button
+                key={i}
+                type="button"
+                className="onboarding-dot-btn"
+                aria-label={`${t.onboarding.slideIndicatorPrefix} ${i + 1}`}
+                aria-current={active ? 'step' : undefined}
+                onClick={() => setStep(i as 0 | 1 | 2)}
+              >
+                <span
+                  className="onboarding-dot-pill"
+                  style={{
+                    width: active ? 28 : 10,
+                    background: active ? 'var(--accent-cyan)' : 'var(--border-strong)'
+                  }}
+                />
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 10 }}>
           {step > 0 && (
             <button
               type="button"
@@ -103,7 +151,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           {step < 2 ? (
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary btn-lg"
               style={{ flex: 2 }}
               onClick={() => setStep((step + 1) as 1 | 2)}
             >
@@ -113,7 +161,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           ) : (
             <button
               type="button"
-              className="btn btn-gold"
+              className="btn btn-primary btn-lg"
               style={{ flex: 2 }}
               onClick={onComplete}
             >

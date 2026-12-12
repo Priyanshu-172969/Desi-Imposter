@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   Copy,
   Download,
@@ -26,6 +25,7 @@ import type {
   WordPack
 } from '../../types/game';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { PillTabBar, ScreenHeader } from '../ui/GameLoungePrimitives';
 
 interface WordPacksScreenProps {
   t: UITranslations;
@@ -184,7 +184,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
     }
     onSaveCustomPacks([...customPacks, res.pack]);
     setImportJsonText('');
-    setImportSuccess(`Imported "${res.pack.name}" with ${res.pack.words.length} words!`);
+    setImportSuccess(`Imported "${res.pack.name}" (${res.pack.words.length} ${t.packs.wordsUnit})`);
   };
 
   const handleDownloadPack = (pack: WordPack) => {
@@ -230,30 +230,22 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
 
   return (
     <div className="screen-container" style={{ gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onBack} aria-label="Back">
-          <ArrowLeft size={18} />
-        </button>
-        <h1 style={{ fontSize: '1.35rem' }}>{t.packs.title}</h1>
-      </div>
+      <ScreenHeader
+        title={t.packs.title}
+        backLabel={t.common.back}
+        onBack={onBack}
+      />
 
-      {/* Tabs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        {[
-          ['builtin', t.packs.builtInTab],
-          ['custom', t.packs.customTab],
-          ['ai', t.packs.aiTab]
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`btn btn-sm ${tab === id ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setTab(id as 'builtin' | 'custom' | 'ai')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PillTabBar
+        ariaLabel={t.packs.title}
+        activeId={tab}
+        onSelect={setTab}
+        tabs={[
+          { id: 'builtin', label: t.packs.builtInTab },
+          { id: 'custom', label: t.packs.customTab },
+          { id: 'ai', label: t.packs.aiTab }
+        ]}
+      />
 
       {/* TAB 1: BUILT-IN DECKS */}
       {tab === 'builtin' && (
@@ -265,12 +257,12 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                 className="btn btn-secondary btn-sm"
                 onClick={() => setConfirmResetAll(true)}
               >
-                <RotateCcw size={14} /> {t.packs.resetAllDecks}
+                <RotateCcw size={15} /> {t.packs.resetAllDecks}
               </button>
             ) : (
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmResetAll(false)}>
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="button"
@@ -280,7 +272,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                     setConfirmResetAll(false);
                   }}
                 >
-                  Confirm Reset All
+                  {t.packs.confirmResetAll}
                 </button>
               </div>
             )}
@@ -291,16 +283,16 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
             const pct = stats.total > 0 ? Math.round((stats.used / stats.total) * 100) : 0;
             return (
               <div key={cat.id} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <div className="surface-elevated" style={{ padding: 10, borderRadius: 12 }}>
-                      <CategoryIcon name={cat.icon} size={20} color={cat.accentColor} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '1 1 200px', minWidth: 0 }}>
+                    <div className="surface-elevated" style={{ padding: 10, borderRadius: 12, flexShrink: 0 }}>
+                      <CategoryIcon name={cat.icon} size={20} color="var(--accent-cyan)" />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: '1rem' }}>
                         {language === 'hi' ? cat.nameHi : cat.name}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                         {language === 'hi' ? cat.descriptionHi : cat.description}
                       </div>
                     </div>
@@ -315,21 +307,21 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                   </button>
                 </div>
 
-                <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+                <div className="progress-track">
                   <div
+                    className="progress-fill"
                     style={{
                       width: `${pct}%`,
-                      height: '100%',
-                      background: stats.exhausted ? 'var(--accent-crimson)' : cat.accentColor
+                      background: stats.exhausted ? 'var(--accent-crimson)' : 'var(--accent-cyan)'
                     }}
                   />
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   <span className="tabular-nums">
                     {stats.used} / {stats.total} {t.packs.playedLabel} ({stats.remaining} {t.packs.remainingLabel})
                   </span>
-                  <span>
+                  <span className="tabular-nums">
                     E:{stats.byDifficulty.easy} · M:{stats.byDifficulty.medium} · H:{stats.byDifficulty.hard}
                   </span>
                 </div>
@@ -342,13 +334,12 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
       {/* TAB 2: CUSTOM PACKS & JSON IMPORT/EXPORT */}
       {tab === 'custom' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Create Pack */}
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ fontSize: '1.02rem' }}>{t.packs.createPack}</h2>
+            <h2 style={{ fontSize: '1.04rem' }}>{t.packs.createPack}</h2>
             <input
               type="text"
               className="input-field"
-              placeholder="Pack name (e.g. Our Hostel Inside Jokes)"
+              placeholder={t.packs.packNamePlaceholder}
               value={newPackName}
               onChange={(e) => setNewPackName(e.target.value)}
               maxLength={40}
@@ -356,7 +347,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
             <input
               type="text"
               className="input-field"
-              placeholder="Short description"
+              placeholder={t.packs.packDescPlaceholder}
               value={newPackDesc}
               onChange={(e) => setNewPackDesc(e.target.value)}
               maxLength={80}
@@ -367,76 +358,74 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               disabled={!newPackName.trim()}
               onClick={handleCreatePack}
             >
-              <Plus size={17} /> Create Pack
+              <Plus size={17} /> {t.packs.createPackBtn}
             </button>
           </section>
 
-          {/* Existing Custom Packs */}
           {customPacks.map((pack) => (
             <section key={pack.id} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0, flex: '1 1 160px' }}>
                   <div style={{ fontWeight: 700, fontSize: '1.04rem' }}>{pack.name}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    {pack.words.length} words · {pack.description}
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {pack.words.length} {t.packs.wordsUnit} · {pack.description}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => setEditingPackId(editingPackId === pack.id ? null : pack.id)}
                   >
-                    <Edit3 size={14} /> Edit
+                    <Edit3 size={15} /> {t.common.edit}
                   </button>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-ghost btn-icon"
                     onClick={() => handleDownloadPack(pack)}
                     aria-label="Download JSON"
                   >
-                    <Download size={14} />
+                    <Download size={16} />
                   </button>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-ghost btn-icon"
                     onClick={() => handleCopyPack(pack)}
                     aria-label="Copy JSON"
                   >
-                    {copiedPackId === pack.id ? <Check size={14} color="var(--accent-emerald)" /> : <Copy size={14} />}
+                    {copiedPackId === pack.id ? <Check size={16} color="var(--accent-emerald)" /> : <Copy size={16} />}
                   </button>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
-                    style={{ color: 'var(--accent-crimson)' }}
+                    className="btn btn-danger-ghost btn-icon"
                     onClick={() => {
                       if (editingPackId === pack.id) setEditingPackId(null);
                       onSaveCustomPacks(customPacks.filter((p) => p.id !== pack.id));
                     }}
                     aria-label={`Delete ${pack.name}`}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
 
               {editingPackId === pack.id && (
                 <div className="surface-elevated" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                    {editingWordId ? 'Edit Word Entry' : 'Add Word to Pack'}
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                    {editingWordId ? t.packs.editWordEntry : t.packs.addWordToPack}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                     <input
                       type="text"
                       className="input-field"
-                      placeholder="Secret word"
+                      placeholder={t.packs.secretWordInput}
                       value={wordText}
                       onChange={(e) => setWordText(e.target.value)}
                     />
                     <input
                       type="text"
                       className="input-field"
-                      placeholder="Related decoy word"
+                      placeholder={t.packs.decoyWordInput}
                       value={decoyText}
                       onChange={(e) => setDecoyText(e.target.value)}
                     />
@@ -447,14 +436,14 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                       value={difficulty}
                       onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                     >
-                      <option value="easy">Easy</option>
-                      <option value="medium">Medium</option>
-                      <option value="hard">Hard</option>
+                      <option value="easy">{t.setup.diffEasy}</option>
+                      <option value="medium">{t.setup.diffMedium}</option>
+                      <option value="hard">{t.setup.diffHard}</option>
                     </select>
                     <input
                       type="text"
                       className="input-field"
-                      placeholder="Vague hint"
+                      placeholder={t.packs.vagueHintInput}
                       value={hintText}
                       onChange={(e) => setHintText(e.target.value)}
                     />
@@ -462,17 +451,17 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                   <input
                     type="text"
                     className="input-field"
-                    placeholder="Taboo words (comma separated, optional)"
+                    placeholder={t.packs.tabooInput}
                     value={tabooText}
                     onChange={(e) => setTabooText(e.target.value)}
                   />
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-primary"
                     disabled={!wordText.trim() || !decoyText.trim() || !hintText.trim()}
                     onClick={handleSaveWordToPack}
                   >
-                    {editingWordId ? 'Update Word' : 'Add Word'}
+                    {editingWordId ? t.packs.updateWord : t.packs.addWord}
                   </button>
 
                   {pack.words.length > 0 && (
@@ -484,12 +473,14 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            padding: '6px 10px',
-                            borderRadius: 8,
+                            flexWrap: 'wrap',
+                            gap: 8,
+                            padding: '8px 10px',
+                            borderRadius: 10,
                             background: 'var(--bg-primary)'
                           }}
                         >
-                          <div style={{ fontSize: '0.84rem' }}>
+                          <div style={{ fontSize: '0.85rem', minWidth: 0 }}>
                             <strong>{w.word}</strong> / {w.decoyWord}{' '}
                             <span style={{ color: 'var(--text-muted)' }}>({w.difficulty})</span>
                           </div>
@@ -497,7 +488,6 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
-                              style={{ minHeight: 28, padding: '2px 8px' }}
                               onClick={() => {
                                 setEditingWordId(w.id);
                                 setWordText(w.word);
@@ -507,15 +497,14 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                                 setTabooText(w.tabooWords.join(', '));
                               }}
                             >
-                              Edit
+                              {t.common.edit}
                             </button>
                             <button
                               type="button"
-                              className="btn btn-ghost btn-sm"
-                              style={{ minHeight: 28, padding: '2px 8px', color: 'var(--accent-crimson)' }}
+                              className="btn btn-danger-ghost btn-sm"
                               onClick={() => handleDeleteWord(w.id)}
                             >
-                              Remove
+                              {t.common.remove}
                             </button>
                           </div>
                         </div>
@@ -529,9 +518,9 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
 
           {/* JSON Import */}
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ fontSize: '1.02rem' }}>{t.packs.importPack}</h2>
+            <h2 style={{ fontSize: '1.04rem' }}>{t.packs.importPack}</h2>
             <label className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start', cursor: 'pointer' }}>
-              <Upload size={15} /> Upload JSON File
+              <Upload size={15} /> {t.packs.uploadJson}
               <input
                 type="file"
                 accept=".json,application/json"
@@ -546,7 +535,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
             <textarea
               className="input-field"
               rows={4}
-              placeholder='Paste WordPack JSON here...'
+              placeholder={t.packs.pasteJsonPlaceholder}
               value={importJsonText}
               onChange={(e) => setImportJsonText(e.target.value)}
             />
@@ -556,12 +545,12 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               disabled={!importJsonText.trim()}
               onClick={() => handleImportPack(importJsonText)}
             >
-              Validate & Import Pack
+              {t.packs.validateImportBtn}
             </button>
 
             {importErrors.map((err) => (
-              <div key={err} style={{ display: 'flex', gap: 8, color: 'var(--accent-crimson)', fontSize: '0.82rem' }}>
-                <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+              <div key={err} role="alert" style={{ display: 'flex', gap: 8, color: 'var(--accent-crimson)', fontSize: '0.84rem' }}>
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>{err}</span>
               </div>
             ))}
@@ -580,24 +569,25 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sparkles size={20} color="var(--accent-gold)" />
-              <h2 style={{ fontSize: '1.05rem' }}>Optional AI Theme Generator</h2>
+              <h2 style={{ fontSize: '1.06rem' }}>{t.packs.aiSectionTitle}</h2>
             </div>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              Completely optional. Desi Imposter works 100% offline without AI. Your API key stays strictly in memory for the single request, is cleared immediately after generation, and is never saved—note that direct client-to-provider requests expose the key in your local browser/WebView network inspector.
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {t.packs.aiSectionDesc}
             </p>
 
             <input
               type="text"
               className="input-field"
-              placeholder='Theme (e.g. "90s Bollywood Villains" or "Engineering Hostel")'
+              placeholder={t.packs.aiThemePlaceholder}
               value={aiTheme}
               onChange={(e) => setAiTheme(e.target.value)}
               maxLength={80}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <select
                 className="input-field"
+                style={{ flex: '1 1 140px' }}
                 value={aiProvider}
                 onChange={(e) => setAiProvider(e.target.value as AIProvider)}
               >
@@ -608,7 +598,8 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                 type="password"
                 autoComplete="off"
                 className="input-field"
-                placeholder="Your API Key (memory only)"
+                style={{ flex: '2 1 180px' }}
+                placeholder={t.packs.aiKeyPlaceholder}
                 value={aiApiKey}
                 onChange={(e) => setAiApiKey(e.target.value)}
               />
@@ -618,7 +609,7 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                   className="btn btn-ghost btn-sm"
                   onClick={() => setAiApiKey('')}
                 >
-                  Clear
+                  {t.packs.clearKey}
                 </button>
               )}
             </div>
@@ -630,21 +621,25 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
               onClick={handleGenerateAI}
             >
               <Sparkles size={17} />
-              {aiLoading ? 'Generating ~30 Words...' : 'Generate Pack Preview'}
+              {aiLoading ? t.packs.generatingBtn : t.packs.generateBtn}
             </button>
 
             {aiError && (
-              <div style={{ color: 'var(--accent-crimson)', fontSize: '0.85rem' }}>{aiError}</div>
+              <div role="alert" style={{ color: 'var(--accent-crimson)', fontSize: '0.86rem', fontWeight: 600 }}>
+                {aiError}
+              </div>
             )}
           </section>
 
           {aiPreviewPack && (
             <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem' }}>Preview: {aiPreviewPack.name}</h3>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    {aiPreviewPack.words.length} validated words ready to save
+                  <h3 style={{ fontSize: '1.05rem' }}>
+                    {t.packs.aiPreviewPrefix}: {aiPreviewPack.name}
+                  </h3>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {aiPreviewPack.words.length} {t.packs.aiReadySuffix}
                   </span>
                 </div>
                 <button
@@ -656,15 +651,15 @@ export const WordPacksScreen: React.FC<WordPacksScreenProps> = ({
                     setTab('custom');
                   }}
                 >
-                  Save to Custom Packs
+                  {t.packs.saveCustomPackBtn}
                 </button>
               </div>
               {aiWarnings.map((w) => (
-                <div key={w} style={{ fontSize: '0.78rem', color: 'var(--accent-gold)' }}>{w}</div>
+                <div key={w} style={{ fontSize: '0.8rem', color: 'var(--accent-gold)' }}>{w}</div>
               ))}
               <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {aiPreviewPack.words.map((w) => (
-                  <div key={w.id} className="surface-elevated" style={{ padding: '6px 10px', fontSize: '0.84rem' }}>
+                  <div key={w.id} className="surface-elevated" style={{ padding: '8px 10px', fontSize: '0.84rem' }}>
                     <strong>{w.word}</strong> / {w.decoyWord} — {w.vagueHint}
                   </div>
                 ))}

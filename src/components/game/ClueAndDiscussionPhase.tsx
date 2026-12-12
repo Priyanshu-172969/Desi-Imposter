@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Clock,
   Flame,
   Pause,
@@ -29,6 +30,59 @@ interface ClueAndDiscussionPhaseProps {
 }
 
 const STROKE_COLORS = ['#00E5FF', '#FFB800', '#FF2E54', '#26DE81', '#F5F7FF', '#A29BFE'];
+
+const CountdownRing: React.FC<{
+  secondsLeft: number;
+  totalSeconds: number;
+  color: string;
+  label: string;
+  size?: number;
+}> = ({ secondsLeft, totalSeconds, color, label, size = 128 }) => {
+  const strokeWidth = 7;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const ratio = totalSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / totalSeconds)) : 0;
+  const offset = circumference * (1 - ratio);
+
+  return (
+    <div style={{ position: 'relative', width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" style={{ transform: 'rotate(-90deg)' }}>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--bg-elevated)"
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset 0.35s linear, stroke 0.2s ease' }}
+        />
+      </svg>
+      <div
+        className="tabular-nums"
+        style={{
+          position: 'absolute',
+          fontSize: size >= 150 ? '2.8rem' : '2.2rem',
+          fontWeight: 800,
+          color,
+          lineHeight: 1
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+};
 
 export const ClueAndDiscussionPhase: React.FC<ClueAndDiscussionPhaseProps> = (props) => {
   const { session } = props;
@@ -152,7 +206,7 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
       drawPath(s.points, s.color);
     }
     if (currentStroke.length > 1) {
-      const color = STROKE_COLORS[(round.currentSpeakerIndex) % STROKE_COLORS.length];
+      const color = STROKE_COLORS[round.currentSpeakerIndex % STROKE_COLORS.length];
       drawPath(currentStroke, color);
     }
   }, [round, currentStroke]);
@@ -175,15 +229,17 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
       };
     };
 
+    const clueTimerColor = secondsLeft <= 3 ? 'var(--accent-crimson)' : 'var(--accent-cyan)';
+
     return (
       <div className="screen-container" style={{ gap: 16 }}>
         {/* Header Progress */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="pill-badge pill-cyan">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="pill-badge pill-cyan tabular-nums">
             {t.game.roundLabel} {round.currentClueRound} {t.game.ofLabel} {session.config.clueRounds}
           </span>
-          <span className="tabular-nums" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-            Speaker {round.currentSpeakerIndex + 1}/{totalSpeakers}
+          <span className="tabular-nums" style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            {t.game.speakerLabel} {round.currentSpeakerIndex + 1}/{totalSpeakers}
           </span>
         </div>
 
@@ -193,7 +249,8 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
             className="surface-elevated"
             style={{
               padding: 12,
-              borderColor: chaosDef ? 'rgba(255,46,84,0.35)' : 'rgba(255,184,0,0.35)',
+              borderColor: chaosDef ? 'var(--accent-crimson-border)' : 'var(--accent-gold-border)',
+              background: chaosDef ? 'var(--accent-crimson-dim)' : 'var(--accent-gold-dim)',
               display: 'flex',
               gap: 10,
               alignItems: 'flex-start'
@@ -205,7 +262,7 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
               <Sparkles size={18} color="var(--accent-gold)" style={{ flexShrink: 0, marginTop: 2 }} />
             )}
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.86rem', color: chaosDef ? 'var(--accent-crimson)' : 'var(--accent-gold)' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: chaosDef ? 'var(--accent-crimson)' : 'var(--accent-gold)' }}>
                 {chaosDef
                   ? language === 'hi'
                     ? chaosDef.nameHi
@@ -214,7 +271,7 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
                     ? modifierDef!.nameHi
                     : modifierDef!.name}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 2 }}>
                 {chaosDef
                   ? language === 'hi'
                     ? chaosDef.ruleSummaryHi
@@ -229,7 +286,7 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
 
         {/* Current Speaker Spotlight */}
         <div
-          className="surface-card"
+          className="surface-dossier"
           style={{
             textAlign: 'center',
             padding: '24px 18px',
@@ -239,26 +296,21 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
             gap: 12
           }}
         >
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', letterSpacing: '0.1em' }}>
-            {t.game.currentSpeaker}
-          </div>
-          <div style={{ fontSize: '2.8rem' }}>{currentSpeaker?.avatar}</div>
-          <h2 style={{ fontSize: '1.9rem', fontWeight: 800 }}>{currentSpeaker?.name}</h2>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: 340 }}>
+          <div className="section-kicker">{t.game.currentSpeaker}</div>
+          <div style={{ fontSize: '3rem', lineHeight: 1 }}>{currentSpeaker?.avatar}</div>
+          <h2 style={{ fontSize: 'clamp(1.6rem, 5.5vw, 2rem)', fontWeight: 800 }}>{currentSpeaker?.name}</h2>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: 340 }}>
             {t.game.clueInstruction}
           </p>
 
-          {/* Timer Circle / Display */}
-          <div
-            className="tabular-nums"
-            style={{
-              marginTop: 8,
-              fontSize: '2.6rem',
-              fontWeight: 800,
-              color: secondsLeft <= 3 ? 'var(--accent-crimson)' : 'var(--accent-cyan)'
-            }}
-          >
-            {secondsLeft}s
+          <div style={{ marginTop: 4 }}>
+            <CountdownRing
+              secondsLeft={secondsLeft}
+              totalSeconds={Math.max(1, initialClueTime)}
+              color={clueTimerColor}
+              label={`${secondsLeft}s`}
+              size={124}
+            />
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
@@ -276,7 +328,8 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
                   setIsRunning(true);
                 }}
               >
-                <Play size={16} /> {secondsLeft === initialClueTime || secondsLeft === 0 ? t.game.startTimer : t.game.resumeTimer}
+                <Play size={16} />{' '}
+                {secondsLeft === initialClueTime || secondsLeft === 0 ? t.game.startTimer : t.game.resumeTimer}
               </button>
             ) : (
               <button
@@ -292,10 +345,14 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
 
         {/* Draw One Stroke Each Canvas */}
         {round.activeModifier === 'draw_stroke' && currentSpeaker && (
-          <div className="surface-card" style={{ padding: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: '0.82rem' }}>
-              <span>Shared Canvas ({drewThisTurn ? 'Stroke locked!' : 'Draw 1 continuous stroke'})</span>
-              <span>{round.drawingStrokes.length} strokes</span>
+          <div className="surface-card" style={{ padding: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: '0.84rem', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600 }}>
+                {t.game.sharedCanvasLabel} ({drewThisTurn ? t.game.strokeLocked : t.game.drawOneStroke})
+              </span>
+              <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {round.drawingStrokes.length} {t.game.strokesUnit}
+              </span>
             </div>
             <canvas
               ref={canvasRef}
@@ -346,8 +403,9 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
               <span
                 key={pid}
                 className={`pill-badge ${active ? 'pill-cyan' : ''}`}
-                style={{ opacity: done ? 0.5 : 1 }}
+                style={{ opacity: done ? 0.52 : 1 }}
               >
+                {done && <Check size={12} />}
                 {p?.avatar} {p?.name}
               </span>
             );
@@ -365,11 +423,11 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-lg"
             style={{ flex: 2 }}
             onClick={onAdvanceSpeaker}
           >
-            {isLastTurn ? 'Start Debate Phase' : t.game.nextSpeaker}
+            {isLastTurn ? t.game.startDebatePhase : t.game.nextSpeaker}
           </button>
         </div>
       </div>
@@ -381,45 +439,48 @@ const ClueOrDiscussionTurn: React.FC<ClueAndDiscussionPhaseProps> = ({
   const secs = secondsLeft % 60;
   const formattedTime = `${mins}:${String(secs).padStart(2, '0')}`;
   const isTension = secondsLeft <= 15 && secondsLeft > 0;
+  const maxRingTotal = Math.max(initialDiscussionTime, secondsLeft, 1);
 
   return (
     <div
       className={`screen-container ${isTension ? 'tension-vignette' : ''}`}
       style={{ justifyContent: 'space-between', minHeight: '88dvh', gap: 18, borderRadius: 20 }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className="pill-badge pill-gold">
-          <Clock size={14} /> LIVE DEBATE
+          <Clock size={14} /> {t.game.liveDebateBadge}
         </span>
-        {chaosDef && <span className="pill-badge pill-crimson">{chaosDef.name}</span>}
+        {chaosDef && (
+          <span className="pill-badge pill-crimson">
+            {language === 'hi' ? chaosDef.nameHi : chaosDef.name}
+          </span>
+        )}
       </div>
 
       <div
-        className="surface-card"
+        className="surface-dossier"
         style={{
           textAlign: 'center',
-          padding: '32px 20px',
+          padding: '28px 20px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           gap: 16,
-          borderColor: isTension ? 'var(--accent-crimson)' : 'var(--border-subtle)'
+          borderColor: isTension ? 'var(--accent-crimson)' : 'var(--border-strong)'
         }}
       >
-        <h2 style={{ fontSize: '1.45rem', letterSpacing: '0.02em' }}>{t.game.discussionTitle}</h2>
-        <div
-          className="tabular-nums"
-          style={{
-            fontSize: '4rem',
-            fontWeight: 800,
-            color: isTension ? 'var(--accent-crimson)' : 'var(--accent-cyan)',
-            lineHeight: 1
-          }}
-        >
-          {formattedTime}
-        </div>
-        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: 340 }}>
-          Question suspicious clues, watch reactions, and decide who does not know the secret word.
+        <h2 style={{ fontSize: '1.42rem', letterSpacing: '0.02em' }}>{t.game.discussionTitle}</h2>
+
+        <CountdownRing
+          secondsLeft={secondsLeft}
+          totalSeconds={maxRingTotal}
+          color={isTension ? 'var(--accent-crimson)' : 'var(--accent-cyan)'}
+          label={formattedTime}
+          size={168}
+        />
+
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: 340 }}>
+          {t.game.discussionHint}
         </p>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>

@@ -107,6 +107,12 @@ export const App: React.FC = () => {
     [settings.language]
   );
 
+  // Sync document language and theme for Devanagari typography, CSS :lang(hi), and root background
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.language, settings.theme]);
+
   // Sync audio, haptics & native status bar
   useEffect(() => {
     soundService.configure(
@@ -375,18 +381,18 @@ export const App: React.FC = () => {
           className="screen-container"
           style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', minHeight: '90dvh' }}
         >
-          <div className="surface-card" style={{ padding: 28, maxWidth: 400 }}>
-            <h2 style={{ marginBottom: 10 }}>Screen Hidden</h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 18 }}>
-              Secret dossier masked. Make sure the correct player is holding the device before resuming.
+          <div className="surface-dossier" style={{ padding: 28, maxWidth: 400, width: '100%' }}>
+            <h2 style={{ marginBottom: 10 }}>{t.common.screenHiddenTitle}</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginBottom: 18, lineHeight: 1.5 }}>
+              {t.common.screenHiddenDesc}
             </p>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary btn-lg"
               style={{ width: '100%' }}
               onClick={() => setQuickHideScreen(false)}
             >
-              Return to Game
+              {t.common.returnToGame}
             </button>
           </div>
         </div>
@@ -401,30 +407,17 @@ export const App: React.FC = () => {
     >
       {/* Deck Exhausted Overlay */}
       {deckExhaustedModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(5, 7, 14, 0.84)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            zIndex: 60
-          }}
-        >
-          <div className="surface-card" style={{ maxWidth: 420, width: '100%', padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div role="dialog" aria-modal="true" className="modal-backdrop">
+          <div className="surface-dossier" style={{ maxWidth: 420, width: '100%', padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <span className="pill-badge pill-gold" style={{ alignSelf: 'flex-start' }}>
-              Deck Complete
+              {t.appModals.deckCompleteBadge}
             </span>
-            <h2 style={{ fontSize: '1.3rem' }}>All Selected Words Played!</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.45 }}>
-              Every word in your chosen categories/difficulty has been played without repeats. Choose how to continue:
+            <h2 style={{ fontSize: '1.3rem' }}>{t.appModals.deckCompleteTitle}</h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.48 }}>
+              {t.appModals.deckCompleteDesc}
             </p>
             <button type="button" className="btn btn-primary" onClick={handleResetSelectedDecks}>
-              Reset & Shuffle Selected Decks
+              {t.appModals.resetShuffleDecks}
             </button>
             <button
               type="button"
@@ -434,14 +427,14 @@ export const App: React.FC = () => {
                 setRoute('setup');
               }}
             >
-              Continue With Other Categories
+              {t.appModals.continueOtherCategories}
             </button>
             <button
               type="button"
               className="btn btn-ghost"
               onClick={() => setDeckExhaustedModal(false)}
             >
-              Cancel
+              {t.common.cancel}
             </button>
           </div>
         </div>

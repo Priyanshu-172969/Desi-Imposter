@@ -2,17 +2,20 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
   Dices,
+  Flame,
+  Pencil,
   Play,
   Plus,
   Save,
+  Shield,
   Shuffle,
   Sliders,
+  Sparkles,
   Trash2,
   UserPlus,
   Users
@@ -43,6 +46,7 @@ import type {
   WordPack
 } from '../../types/game';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { LoungeSwitch, ScreenHeader } from '../ui/GameLoungePrimitives';
 
 interface SetupScreenProps {
   t: UITranslations;
@@ -200,148 +204,84 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
   const maxImpostersAllowed = Math.max(1, Math.floor((players.length - 1) / 2));
 
+  const modeMeta: Array<{
+    id: GameMode;
+    label: string;
+    accent: string;
+    bg: string;
+    border: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'classic',
+      label: t.home.classicName,
+      accent: 'var(--accent-cyan)',
+      bg: 'var(--accent-cyan-dim)',
+      border: 'var(--accent-cyan-border)',
+      icon: <Shield size={16} />
+    },
+    {
+      id: 'undercover',
+      label: t.home.undercoverName,
+      accent: 'var(--accent-gold)',
+      bg: 'var(--accent-gold-dim)',
+      border: 'var(--accent-gold-border)',
+      icon: <Sparkles size={16} />
+    },
+    {
+      id: 'chaos',
+      label: t.home.chaosName,
+      accent: 'var(--accent-crimson)',
+      bg: 'var(--accent-crimson-dim)',
+      border: 'var(--accent-crimson-border)',
+      icon: <Flame size={16} />
+    }
+  ];
+
+  const difficultyOptions: Array<[DifficultyFilter, string]> = [
+    ['mixed', t.setup.diffMixed],
+    ['easy', t.setup.diffEasy],
+    ['medium', t.setup.diffMedium],
+    ['hard', t.setup.diffHard]
+  ];
+
+  const tournamentOptions: Array<[TournamentFormat, string]> = [
+    ['single', t.setup.formatSingle],
+    ['bo3', t.setup.formatBo3],
+    ['bo5', t.setup.formatBo5],
+    ['bo7', t.setup.formatBo7],
+    ['endless', t.setup.formatEndless]
+  ];
+
+  const specialRoleOptions: Array<[SpecialRole, string]> = [
+    ['mr_white', t.setup.roleMrWhite],
+    ['jester', t.setup.roleJester],
+    ['detective', t.setup.roleDetective]
+  ];
+
   return (
     <div className="screen-container" style={{ gap: 16 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onBack} aria-label="Back">
-            <ArrowLeft size={18} />
+      <ScreenHeader
+        title={t.setup.title}
+        backLabel={t.common.back}
+        onBack={onBack}
+        rightSlot={
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleRandomizeSetup}>
+            <Dices size={16} color="var(--accent-gold)" />
+            {t.setup.randomizeSetup}
           </button>
-          <h1 style={{ fontSize: '1.35rem' }}>{t.setup.title}</h1>
-        </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={handleRandomizeSetup}>
-          <Dices size={16} color="var(--accent-gold)" />
-          {t.setup.randomizeSetup}
-        </button>
-      </div>
+        }
+      />
 
-      {/* A. Saved Crew Presets */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+      {/* 1. PLAYERS & CREW */}
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="section-header">
+          <h2 style={{ fontSize: '1.06rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Users size={18} color="var(--accent-cyan)" />
-            {t.setup.presetsTitle}
-          </h2>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {playerGroups.map((grp) => (
-            <div
-              key={grp.id}
-              className="surface-elevated"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 10px',
-                borderRadius: 12
-              }}
-            >
-              {editingGroupId === grp.id ? (
-                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                  <input
-                    className="input-field"
-                    style={{ minHeight: 30, padding: '4px 8px', width: 120, fontSize: '0.82rem' }}
-                    value={editingGroupName}
-                    onChange={(e) => setEditingGroupName(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    style={{ minHeight: 30, padding: '4px 8px' }}
-                    onClick={() => {
-                      if (editingGroupName.trim()) {
-                        onRenameGroup(grp.id, editingGroupName.trim());
-                      }
-                      setEditingGroupId(null);
-                    }}
-                  >
-                    <Check size={14} />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onChangePlayers(grp.players.map((p) => ({ ...p })))}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '0.84rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {grp.name} ({grp.players.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Rename ${grp.name}`}
-                    onClick={() => {
-                      setEditingGroupId(grp.id);
-                      setEditingGroupName(grp.name);
-                    }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      fontSize: '0.74rem'
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${grp.name}`}
-                    onClick={() => onDeleteGroup(grp.id)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--accent-crimson)',
-                      cursor: 'pointer',
-                      padding: 2
-                    }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input
-            type="text"
-            className="input-field"
-            placeholder={t.setup.groupNamePlaceholder}
-            value={groupNameInput}
-            onChange={(e) => setGroupNameInput(e.target.value)}
-            maxLength={32}
-          />
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={!groupNameInput.trim() || players.length < 3}
-            onClick={() => {
-              onSaveGroup(groupNameInput.trim(), players);
-              setGroupNameInput('');
-            }}
-          >
-            <Save size={16} />
-            {t.setup.saveGroup}
-          </button>
-        </div>
-      </section>
-
-      {/* B. Players List */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontSize: '1.02rem' }}>
-            {t.setup.playersSection} ({players.length}/{config.maxPlayers})
+            {t.setup.playersSection}
+            <span className="pill-badge pill-cyan tabular-nums">
+              {players.length}/{config.maxPlayers}
+            </span>
           </h2>
           <button
             type="button"
@@ -354,16 +294,121 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </button>
         </div>
 
+        {/* Saved Crew Presets */}
+        <div className="surface-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="section-kicker">{t.setup.presetsTitle}</div>
+          {playerGroups.length > 0 && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {playerGroups.map((grp) => (
+                <div
+                  key={grp.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '4px 6px',
+                    borderRadius: 12,
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-subtle)'
+                  }}
+                >
+                  {editingGroupId === grp.id ? (
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input
+                        className="input-field"
+                        style={{ minHeight: 40, padding: '6px 10px', width: 132, fontSize: '0.86rem' }}
+                        value={editingGroupName}
+                        onChange={(e) => setEditingGroupName(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-icon"
+                        aria-label={t.common.save}
+                        onClick={() => {
+                          if (editingGroupName.trim()) {
+                            onRenameGroup(grp.id, editingGroupName.trim());
+                          }
+                          setEditingGroupId(null);
+                        }}
+                      >
+                        <Check size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ border: 'none', padding: '6px 10px' }}
+                        onClick={() => onChangePlayers(grp.players.map((p) => ({ ...p })))}
+                      >
+                        {grp.name} ({grp.players.length})
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        aria-label={`Rename ${grp.name}`}
+                        onClick={() => {
+                          setEditingGroupId(grp.id);
+                          setEditingGroupName(grp.name);
+                        }}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        style={{ color: 'var(--accent-crimson)' }}
+                        aria-label={`Delete ${grp.name}`}
+                        onClick={() => onDeleteGroup(grp.id)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="input-field"
+              style={{ flex: '1 1 180px' }}
+              placeholder={t.setup.groupNamePlaceholder}
+              value={groupNameInput}
+              onChange={(e) => setGroupNameInput(e.target.value)}
+              maxLength={32}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ flexShrink: 0 }}
+              disabled={!groupNameInput.trim() || players.length < 3}
+              onClick={() => {
+                onSaveGroup(groupNameInput.trim(), players);
+                setGroupNameInput('');
+              }}
+            >
+              <Save size={16} />
+              {t.setup.saveGroup}
+            </button>
+          </div>
+        </div>
+
+        {/* Add Player Form */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleAddPlayer();
           }}
-          style={{ display: 'flex', gap: 8 }}
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
         >
           <input
             type="text"
             className="input-field"
+            style={{ flex: '1 1 180px' }}
             placeholder={t.setup.playerPlaceholder}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -372,6 +417,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           <button
             type="submit"
             className="btn btn-primary"
+            style={{ flexShrink: 0 }}
             disabled={!newName.trim() || players.length >= config.maxPlayers}
           >
             <Plus size={18} />
@@ -379,6 +425,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </button>
         </form>
 
+        {/* Player Rows — Wrap cleanly on 360px phones while keeping >=44px targets */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {players.map((p, idx) => (
             <div
@@ -387,146 +434,152 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                flexWrap: 'wrap',
                 gap: 8,
-                padding: '6px 10px'
+                padding: '8px 10px'
               }}
             >
-              <button
-                type="button"
-                aria-label={`Cycle avatar for ${p.name}`}
-                onClick={() => {
-                  const curIdx = AVATAR_OPTIONS.indexOf(p.avatar);
-                  const nextAvatar = AVATAR_OPTIONS[(curIdx + 1) % AVATAR_OPTIONS.length];
-                  handleUpdatePlayer(p.id, { avatar: nextAvatar });
-                }}
-                style={{
-                  fontSize: '1.3rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 10,
-                  width: 38,
-                  height: 38,
-                  cursor: 'pointer'
-                }}
-              >
-                {p.avatar}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 190px', minWidth: 0 }}>
+                <button
+                  type="button"
+                  aria-label={`Cycle avatar for ${p.name}`}
+                  className="btn btn-secondary btn-icon"
+                  style={{ fontSize: '1.3rem', flexShrink: 0 }}
+                  onClick={() => {
+                    const curIdx = AVATAR_OPTIONS.indexOf(p.avatar);
+                    const nextAvatar = AVATAR_OPTIONS[(curIdx + 1) % AVATAR_OPTIONS.length];
+                    handleUpdatePlayer(p.id, { avatar: nextAvatar });
+                  }}
+                >
+                  {p.avatar}
+                </button>
 
-              <input
-                type="text"
-                aria-label={`Player ${idx + 1} name`}
-                className="input-field"
-                style={{ minHeight: 38, padding: '6px 10px', flex: 1 }}
-                value={p.name}
-                onChange={(e) => handleUpdatePlayer(p.id, { name: e.target.value })}
-                maxLength={24}
-              />
+                <input
+                  type="text"
+                  aria-label={`Player ${idx + 1} name`}
+                  className="input-field"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={p.name}
+                  onChange={(e) => handleUpdatePlayer(p.id, { name: e.target.value })}
+                  maxLength={24}
+                />
+              </div>
 
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ minHeight: 34, padding: '4px 6px' }}
-                disabled={idx === 0}
-                onClick={() => handleMovePlayer(idx, -1)}
-                aria-label={`Move ${p.name} up`}
-              >
-                <ArrowUp size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ minHeight: 34, padding: '4px 6px' }}
-                disabled={idx === players.length - 1}
-                onClick={() => handleMovePlayer(idx, 1)}
-                aria-label={`Move ${p.name} down`}
-              >
-                <ArrowDown size={15} />
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ minHeight: 34, padding: '4px 6px', color: 'var(--accent-crimson)' }}
-                onClick={() => handleRemovePlayer(p.id)}
-                aria-label={`Remove ${p.name}`}
-              >
-                <Trash2 size={15} />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon"
+                  disabled={idx === 0}
+                  onClick={() => handleMovePlayer(idx, -1)}
+                  aria-label={`Move ${p.name} up`}
+                >
+                  <ArrowUp size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon"
+                  disabled={idx === players.length - 1}
+                  onClick={() => handleMovePlayer(idx, 1)}
+                  aria-label={`Move ${p.name} down`}
+                >
+                  <ArrowDown size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-ghost btn-icon"
+                  onClick={() => handleRemovePlayer(p.id)}
+                  aria-label={`Remove ${p.name}`}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* C. Game Mode & Threats */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 style={{ fontSize: '1.02rem' }}>{t.setup.modeSection}</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-          {(['classic', 'undercover', 'chaos'] as GameMode[]).map((mode) => {
-            const active = config.mode === mode;
-            const color =
-              mode === 'classic'
-                ? 'var(--accent-cyan)'
-                : mode === 'undercover'
-                  ? 'var(--accent-gold)'
-                  : 'var(--accent-crimson)';
+      {/* 2. GAME MODE & ROLES */}
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="section-header">
+          <h2 style={{ fontSize: '1.06rem' }}>{t.setup.modeSection}</h2>
+          <span className="section-kicker">{t.setup.rolesSubtitle}</span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 8 }}>
+          {modeMeta.map((mode) => {
+            const active = config.mode === mode.id;
             return (
               <button
-                key={mode}
+                key={mode.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() =>
                   onChangeConfig({
                     ...config,
-                    mode,
-                    imposterCount: mode === 'undercover' ? 0 : Math.max(1, config.imposterCount),
-                    undercoverCount: mode === 'undercover' ? Math.max(1, config.undercoverCount) : 0
+                    mode: mode.id,
+                    imposterCount: mode.id === 'undercover' ? 0 : Math.max(1, config.imposterCount),
+                    undercoverCount: mode.id === 'undercover' ? Math.max(1, config.undercoverCount) : 0
                   })
                 }
-                className="surface-elevated"
+                className="btn"
                 style={{
-                  padding: '12px 8px',
-                  cursor: 'pointer',
-                  borderColor: active ? color : 'var(--border-subtle)',
-                  background: active ? 'rgba(255,255,255,0.06)' : undefined,
-                  color: active ? color : 'var(--text-primary)',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  textTransform: 'capitalize'
+                  minHeight: 50,
+                  padding: '10px 12px',
+                  background: active ? mode.bg : 'var(--bg-elevated)',
+                  borderColor: active ? mode.border : 'var(--border-subtle)',
+                  color: active ? mode.accent : 'var(--text-primary)'
                 }}
               >
-                {mode}
+                {active ? <Check size={15} /> : mode.icon}
+                <span>{mode.label}</span>
               </button>
             );
           })}
         </div>
 
-        <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+        <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
           {config.mode === 'classic' && t.home.classicDesc}
           {config.mode === 'undercover' && t.home.undercoverDesc}
           {config.mode === 'chaos' && t.home.chaosDesc}
         </p>
 
-        {/* Imposter & Undercover Counters */}
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingTop: 4 }}>
+        {/* Role Counters */}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {config.mode !== 'undercover' && (
-            <div className="surface-elevated" style={{ flex: 1, minWidth: 160, padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div
+              className="surface-elevated"
+              style={{
+                flex: '1 1 200px',
+                padding: '10px 12px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10
+              }}
+            >
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.setup.impostersLabel}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Max {maxImpostersAllowed}</div>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{t.setup.impostersLabel}</div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  {t.setup.maxPrefix} {maxImpostersAllowed}
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-secondary btn-icon"
+                  aria-label={`${t.setup.impostersLabel} -`}
                   disabled={config.imposterCount <= 1}
                   onClick={() => onChangeConfig({ ...config, imposterCount: config.imposterCount - 1 })}
                 >
                   -
                 </button>
-                <span className="tabular-nums" style={{ fontWeight: 700, minWidth: 18, textAlign: 'center' }}>
+                <span className="tabular-nums" style={{ fontWeight: 700, minWidth: 22, textAlign: 'center' }}>
                   {config.imposterCount}
                 </span>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-secondary btn-icon"
+                  aria-label={`${t.setup.impostersLabel} +`}
                   disabled={config.imposterCount >= maxImpostersAllowed}
                   onClick={() => onChangeConfig({ ...config, imposterCount: config.imposterCount + 1 })}
                 >
@@ -538,24 +591,38 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {config.mode === 'undercover' && (
             <>
-              <div className="surface-elevated" style={{ flex: 1, minWidth: 150, padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                className="surface-elevated"
+                style={{
+                  flex: '1 1 180px',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.setup.undercoverLabel}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Decoy Word</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.setup.decoyWordNote}</div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-icon"
+                    aria-label={`${t.setup.undercoverLabel} -`}
                     disabled={config.undercoverCount <= 1}
                     onClick={() => onChangeConfig({ ...config, undercoverCount: config.undercoverCount - 1 })}
                   >
                     -
                   </button>
-                  <span className="tabular-nums" style={{ fontWeight: 700 }}>{config.undercoverCount}</span>
+                  <span className="tabular-nums" style={{ fontWeight: 700, minWidth: 20, textAlign: 'center' }}>
+                    {config.undercoverCount}
+                  </span>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-icon"
+                    aria-label={`${t.setup.undercoverLabel} +`}
                     disabled={config.undercoverCount >= maxImpostersAllowed}
                     onClick={() => onChangeConfig({ ...config, undercoverCount: config.undercoverCount + 1 })}
                   >
@@ -564,24 +631,38 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 </div>
               </div>
 
-              <div className="surface-elevated" style={{ flex: 1, minWidth: 150, padding: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                className="surface-elevated"
+                style={{
+                  flex: '1 1 180px',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Extra Imposters</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Optional</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.setup.extraImposters}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.setup.optionalLabel}</div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-icon"
+                    aria-label={`${t.setup.extraImposters} -`}
                     disabled={config.imposterCount <= 0}
                     onClick={() => onChangeConfig({ ...config, imposterCount: config.imposterCount - 1 })}
                   >
                     -
                   </button>
-                  <span className="tabular-nums" style={{ fontWeight: 700 }}>{config.imposterCount}</span>
+                  <span className="tabular-nums" style={{ fontWeight: 700, minWidth: 20, textAlign: 'center' }}>
+                    {config.imposterCount}
+                  </span>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-icon"
+                    aria-label={`${t.setup.extraImposters} +`}
                     disabled={config.imposterCount + config.undercoverCount >= maxImpostersAllowed}
                     onClick={() => onChangeConfig({ ...config, imposterCount: config.imposterCount + 1 })}
                   >
@@ -594,13 +675,16 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         </div>
       </section>
 
-      {/* D. Word Categories */}
+      {/* 3. WORD DECK */}
       <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <h2 style={{ fontSize: '1.02rem' }}>
-            {t.setup.categoriesSection} ({config.selectedCategoryIds.length + config.selectedCustomPackIds.length})
+        <div className="section-header">
+          <h2 style={{ fontSize: '1.06rem' }}>
+            {t.setup.categoriesSection}{' '}
+            <span className="pill-badge tabular-nums">
+              {config.selectedCategoryIds.length + config.selectedCustomPackIds.length}
+            </span>
           </h2>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -628,7 +712,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(142px, 1fr))', gap: 8 }}>
           {CATEGORIES.map((cat) => {
             const selected = config.selectedCategoryIds.includes(cat.id);
             const stats = getDeckStats(cat.id, builtInWords, usedHistory, config.difficulty);
@@ -636,24 +720,38 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               <button
                 key={cat.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => toggleCategory(cat.id)}
                 className="surface-elevated"
                 style={{
-                  padding: 10,
+                  minHeight: 74,
+                  padding: '10px 11px',
                   textAlign: 'left',
                   cursor: 'pointer',
-                  borderColor: selected ? cat.accentColor : 'var(--border-subtle)',
-                  background: selected ? 'rgba(0, 229, 255, 0.08)' : undefined,
+                  borderWidth: selected ? 2 : 1,
+                  borderColor: selected ? 'var(--accent-cyan)' : 'var(--border-subtle)',
+                  background: selected ? 'var(--accent-cyan-dim)' : undefined,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 6
+                  justifyContent: 'space-between',
+                  gap: 8
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <CategoryIcon name={cat.icon} size={18} color={selected ? cat.accentColor : 'var(--text-secondary)'} />
-                  <span className="tabular-nums" style={{ fontSize: '0.72rem', color: stats.exhausted ? 'var(--accent-crimson)' : 'var(--text-muted)' }}>
-                    {stats.remaining}/{stats.total}
-                  </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <CategoryIcon name={cat.icon} size={18} color={selected ? 'var(--accent-cyan)' : 'var(--text-secondary)'} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        color: stats.exhausted ? 'var(--accent-crimson)' : 'var(--text-muted)'
+                      }}
+                    >
+                      {stats.remaining}/{stats.total}
+                    </span>
+                    {selected && <Check size={14} color="var(--accent-cyan)" />}
+                  </div>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)', lineHeight: 1.25 }}>
                   {language === 'hi' ? cat.nameHi : cat.name}
@@ -664,9 +762,9 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         </div>
 
         {customPacks.length > 0 && (
-          <div style={{ marginTop: 6 }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: 6 }}>
-              Custom Word Packs
+          <div style={{ marginTop: 6, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--accent-gold)', marginBottom: 8 }}>
+              {t.setup.customPacksHeading}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {customPacks.map((pack) => {
@@ -675,9 +773,11 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   <button
                     key={pack.id}
                     type="button"
+                    aria-pressed={selected}
                     className={`btn btn-sm ${selected ? 'btn-gold' : 'btn-secondary'}`}
                     onClick={() => toggleCustomPack(pack.id)}
                   >
+                    {selected && <Check size={14} />}
                     {pack.name} ({pack.words.length})
                   </button>
                 );
@@ -687,32 +787,33 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         )}
       </section>
 
-      {/* E. Difficulty, Assistance & Tournament */}
-      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* 4. DIFFICULTY, ASSISTANCE & TOURNAMENT */}
+      <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <h3 style={{ fontSize: '0.94rem', marginBottom: 8 }}>{t.setup.difficultySection}</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-            {(['mixed', 'easy', 'medium', 'hard'] as DifficultyFilter[]).map((diff) => (
+          <h3 style={{ fontSize: '0.96rem', marginBottom: 8 }}>{t.setup.difficultySection}</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))', gap: 6 }}>
+            {difficultyOptions.map(([diff, label]) => (
               <button
                 key={diff}
                 type="button"
+                aria-pressed={config.difficulty === diff}
                 className={`btn btn-sm ${config.difficulty === diff ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ textTransform: 'capitalize' }}
                 onClick={() => onChangeConfig({ ...config, difficulty: diff })}
               >
-                {diff}
+                {label}
               </button>
             ))}
           </div>
         </div>
 
         <div>
-          <h3 style={{ fontSize: '0.94rem', marginBottom: 8 }}>{t.setup.assistanceSection}</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          <h3 style={{ fontSize: '0.96rem', marginBottom: 8 }}>{t.setup.assistanceSection}</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6 }}>
             {(['hardcore', 'standard', 'assisted'] as HintAssistance[]).map((assist) => (
               <button
                 key={assist}
                 type="button"
+                aria-pressed={config.hintAssistance === assist}
                 className={`btn btn-sm ${config.hintAssistance === assist ? 'btn-primary' : 'btn-secondary'}`}
                 onClick={() => onChangeConfig({ ...config, hintAssistance: assist })}
               >
@@ -720,7 +821,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               </button>
             ))}
           </div>
-          <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <p style={{ margin: '8px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             {config.hintAssistance === 'hardcore' && t.setup.hardcoreDesc}
             {config.hintAssistance === 'standard' && t.setup.standardDesc}
             {config.hintAssistance === 'assisted' && t.setup.assistedDesc}
@@ -728,18 +829,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         </div>
 
         <div>
-          <h3 style={{ fontSize: '0.94rem', marginBottom: 8 }}>{t.setup.tournamentSection}</h3>
+          <h3 style={{ fontSize: '0.96rem', marginBottom: 8 }}>{t.setup.tournamentSection}</h3>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {([
-              ['single', 'Single Round'],
-              ['bo3', 'Best of 3'],
-              ['bo5', 'Best of 5'],
-              ['bo7', 'Best of 7'],
-              ['endless', 'Endless']
-            ] as Array<[TournamentFormat, string]>).map(([fmt, label]) => (
+            {tournamentOptions.map(([fmt, label]) => (
               <button
                 key={fmt}
                 type="button"
+                aria-pressed={config.tournamentFormat === fmt}
                 className={`btn btn-sm ${config.tournamentFormat === fmt ? 'btn-gold' : 'btn-secondary'}`}
                 onClick={() => onChangeConfig({ ...config, tournamentFormat: fmt })}
               >
@@ -750,13 +846,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         </div>
       </section>
 
-      {/* F. Expandable Advanced Settings */}
+      {/* 5. COLLAPSIBLE ADVANCED RULES */}
       <section className="surface-card">
         <button
           type="button"
+          aria-expanded={showAdvanced}
           onClick={() => setShowAdvanced(!showAdvanced)}
           style={{
             width: '100%',
+            minHeight: 44,
             background: 'none',
             border: 'none',
             color: 'var(--text-primary)',
@@ -764,10 +862,11 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             justifyContent: 'space-between',
             alignItems: 'center',
             cursor: 'pointer',
-            padding: 0
+            padding: 0,
+            textAlign: 'left'
           }}
         >
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Sliders size={18} color="var(--accent-gold)" />
             {t.setup.advancedSettings}
           </span>
@@ -775,9 +874,9 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         </button>
 
         {showAdvanced && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
                 {t.setup.clueRounds}
                 <select
                   className="input-field"
@@ -785,12 +884,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   onChange={(e) => onChangeConfig({ ...config, clueRounds: Number(e.target.value) })}
                 >
                   {[1, 2, 3].map((n) => (
-                    <option key={n} value={n}>{n} Round{n > 1 ? 's' : ''}</option>
+                    <option key={n} value={n}>
+                      {n} {n > 1 ? t.common.roundsWord : t.common.roundWord}
+                    </option>
                   ))}
                 </select>
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
                 {t.setup.clueTimer}
                 <select
                   className="input-field"
@@ -803,7 +904,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 </select>
               </label>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: '0.84rem', fontWeight: 600 }}>
                 {t.setup.discussionTimer}
                 <select
                   className="input-field"
@@ -811,15 +912,17 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   onChange={(e) => onChangeConfig({ ...config, discussionTimerSeconds: Number(e.target.value) })}
                 >
                   {[60, 120, 180, 240].map((s) => (
-                    <option key={s} value={s}>{s / 60} min</option>
+                    <option key={s} value={s}>
+                      {s / 60} {t.setup.minUnit}
+                    </option>
                   ))}
                 </select>
               </label>
             </div>
 
             <div>
-              <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: 6 }}>{t.setup.votingMethod}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8 }}>{t.setup.votingMethod}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
                 {([
                   ['secret_ballot', t.setup.secretBallot],
                   ['consensus', t.setup.consensusVote]
@@ -827,6 +930,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   <button
                     key={method}
                     type="button"
+                    aria-pressed={config.votingMethod === method}
                     className={`btn btn-sm ${config.votingMethod === method ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => onChangeConfig({ ...config, votingMethod: method })}
                   >
@@ -837,10 +941,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </div>
 
             {config.mode === 'chaos' && (
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem' }}>
-                <span>{t.setup.chaosChance}: <strong>{config.chaosProbability}%</strong></span>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.88rem', fontWeight: 600 }}>
+                <span>
+                  {t.setup.chaosChance}: <strong className="tabular-nums">{config.chaosProbability}%</strong>
+                </span>
                 <input
                   type="range"
+                  className="range-slider"
                   min={0}
                   max={100}
                   step={5}
@@ -850,49 +957,42 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               </label>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[
-                ['lastChanceWordSteal', t.setup.lastChanceSteal],
-                ['tabooMode', t.setup.tabooMode],
-                ['preventImposterFirst', t.setup.preventImposterFirst],
-                ['autoAdvanceClueTimer', t.setup.autoAdvanceTimer],
-                ['randomizeModifier', 'Randomize Round Modifier']
-              ].map(([key, label]) => (
-                <label
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {(
+                [
+                  ['lastChanceWordSteal', t.setup.lastChanceSteal],
+                  ['tabooMode', t.setup.tabooMode],
+                  ['preventImposterFirst', t.setup.preventImposterFirst],
+                  ['autoAdvanceClueTimer', t.setup.autoAdvanceTimer],
+                  ['randomizeModifier', t.setup.randomizeModifier]
+                ] as Array<[keyof GameConfig, string]>
+              ).map(([key, label]) => (
+                <LoungeSwitch
                   key={key}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.88rem', cursor: 'pointer' }}
-                >
-                  <span>{label}</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(config[key as keyof GameConfig])}
-                    onChange={(e) =>
-                      onChangeConfig({ ...config, [key]: e.target.checked })
-                    }
-                  />
-                </label>
+                  label={label}
+                  checked={Boolean(config[key])}
+                  onChange={(checked) => onChangeConfig({ ...config, [key]: checked })}
+                />
               ))}
             </div>
 
             <div>
-              <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8 }}>
                 {t.setup.specialRoles}
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {([
-                  ['mr_white', 'Mr. White'],
-                  ['jester', 'Jester'],
-                  ['detective', 'Detective']
-                ] as Array<[SpecialRole, string]>).map(([role, label]) => {
+                {specialRoleOptions.map(([role, label]) => {
                   const active = config.specialRoles.includes(role);
                   return (
                     <button
                       key={role}
                       type="button"
+                      aria-pressed={active}
                       disabled={players.length < 5}
                       className={`btn btn-sm ${active ? 'btn-gold' : 'btn-secondary'}`}
                       onClick={() => toggleSpecialRole(role)}
                     >
+                      {active && <Check size={14} />}
                       {label}
                     </button>
                   );
@@ -901,7 +1001,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </div>
 
             <div>
-              <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8 }}>
                 {t.setup.roundModifiers}
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -911,10 +1011,11 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     <button
                       key={modId}
                       type="button"
+                      aria-pressed={active}
                       className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => toggleModifier(modId)}
                     >
-                      {ROUND_MODIFIERS[modId].name}
+                      {language === 'hi' ? ROUND_MODIFIERS[modId].nameHi : ROUND_MODIFIERS[modId].name}
                     </button>
                   );
                 })}
@@ -924,27 +1025,57 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         )}
       </section>
 
-      {/* Setup Summary & Validation */}
-      <section className="surface-elevated" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase' }}>
+      {/* 6. MISSION BRIEFING & VALIDATION */}
+      <section className="surface-elevated" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="section-kicker" style={{ color: 'var(--accent-cyan)' }}>
           {t.setup.readySummary}
         </div>
-        <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-          {players.length} Players · {config.mode.toUpperCase()} ·{' '}
+        <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+          {players.length} {t.common.playersUnit} · {config.mode.toUpperCase()} ·{' '}
           {config.mode === 'undercover'
-            ? `${config.undercoverCount} Undercover`
-            : `${config.imposterCount} Imposter${config.imposterCount > 1 ? 's' : ''}`}{' '}
-          · {availableWordsCount} unplayed words · {config.tournamentFormat.toUpperCase()}
+            ? `${config.undercoverCount} ${t.setup.undercoverLabel}`
+            : `${config.imposterCount} ${t.setup.impostersLabel}`}{' '}
+          · <span className="tabular-nums">{availableWordsCount}</span> {t.setup.unplayedWordsLabel} ·{' '}
+          {config.tournamentFormat.toUpperCase()}
         </div>
 
         {validation.errors.map((err) => (
-          <div key={err} style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--accent-crimson)', fontSize: '0.84rem' }}>
+          <div
+            key={err}
+            role="alert"
+            className="surface-card"
+            style={{
+              padding: '10px 12px',
+              borderColor: 'var(--accent-crimson-border)',
+              background: 'var(--accent-crimson-dim)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              color: 'var(--accent-crimson)',
+              fontSize: '0.85rem',
+              fontWeight: 600
+            }}
+          >
             <AlertTriangle size={16} style={{ flexShrink: 0 }} />
             <span>{err}</span>
           </div>
         ))}
         {validation.warnings.map((warn) => (
-          <div key={warn} style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--accent-gold)', fontSize: '0.82rem' }}>
+          <div
+            key={warn}
+            className="surface-card"
+            style={{
+              padding: '10px 12px',
+              borderColor: 'var(--accent-gold-border)',
+              background: 'var(--accent-gold-dim)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              color: 'var(--accent-gold)',
+              fontSize: '0.83rem',
+              fontWeight: 600
+            }}
+          >
             <AlertTriangle size={15} style={{ flexShrink: 0 }} />
             <span>{warn}</span>
           </div>

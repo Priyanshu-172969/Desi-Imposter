@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Lock, Scale, ShieldAlert, Vote } from 'lucide-react';
+import { AlertTriangle, Check, Lock, Scale, ShieldAlert, Users, Vote } from 'lucide-react';
 import { CHAOS_EVENTS } from '../../engine/constants';
 import type { UITranslations } from '../../i18n/translations';
 import { hapticService } from '../../services/haptics';
@@ -59,30 +59,37 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
   );
   const chaosDef = round.chaosEvent ? CHAOS_EVENTS[round.chaosEvent] : null;
 
-  // CONSENSUS VOTING
+  // 1. GROUP CONSENSUS VOTING (open table selection + explicit confirmation banner)
   if (session.config.votingMethod === 'consensus') {
     const selectedPlayer = session.players.find((p) => p.id === selectedTargetId);
 
     return (
       <div className="screen-container" style={{ gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span className="pill-badge pill-crimson">
-            <Vote size={14} /> {isTieBreak ? `RUNOFF #${round.runoffRound}` : 'GROUP CONSENSUS'}
+            <Users size={14} />{' '}
+            {isTieBreak ? `${t.game.runoffBadge} #${round.runoffRound}` : t.game.groupConsensusBadge}
           </span>
         </div>
 
         {isTieBreak && (
-          <div className="surface-card" style={{ borderColor: 'var(--accent-gold)', background: 'var(--accent-gold-dim)' }}>
+          <div
+            className="surface-card"
+            style={{ borderColor: 'var(--accent-gold-border)', background: 'var(--accent-gold-dim)' }}
+          >
             <h2 style={{ fontSize: '1.15rem', color: 'var(--accent-gold)' }}>{t.game.tieTitle}</h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
               {t.game.tieBody}
             </p>
           </div>
         )}
 
         {chaosDef && (round.chaosEvent === 'zero_imposters' || round.chaosEvent === 'all_imposters') && (
-          <div className="surface-elevated" style={{ padding: 12, borderColor: 'rgba(255,46,84,0.35)' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--accent-crimson)' }}>
+          <div
+            className="surface-elevated"
+            style={{ padding: 12, borderColor: 'var(--accent-crimson-border)', background: 'var(--accent-crimson-dim)' }}
+          >
+            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--accent-crimson)' }}>
               {language === 'hi' ? chaosDef.nameHi : chaosDef.name}
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -91,8 +98,8 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
           </div>
         )}
 
-        <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 style={{ fontSize: '1.15rem' }}>{t.game.consensusPrompt}</h2>
+        <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <h2 style={{ fontSize: '1.18rem' }}>{t.game.consensusPrompt}</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))', gap: 10 }}>
             {eligiblePlayers.map((p) => {
               const selected = selectedTargetId === p.id;
@@ -100,23 +107,48 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
                 <button
                   key={p.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     setSelectedTargetId(p.id);
                     setConfirmConsensus(false);
                   }}
                   className="surface-elevated"
                   style={{
+                    position: 'relative',
+                    minHeight: 96,
                     padding: 14,
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
+                    justifyContent: 'center',
                     gap: 8,
+                    borderWidth: selected ? 2 : 1,
                     borderColor: selected ? 'var(--accent-crimson)' : 'var(--border-subtle)',
                     background: selected ? 'var(--accent-crimson-dim)' : undefined
                   }}
                 >
-                  <span style={{ fontSize: '2rem' }}>{p.avatar}</span>
+                  {selected && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        width: 22,
+                        height: 22,
+                        borderRadius: '50%',
+                        background: 'var(--accent-crimson)',
+                        color: '#FFFFFF',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Check size={14} />
+                    </span>
+                  )}
+                  <span style={{ fontSize: '2.1rem', lineHeight: 1 }}>{p.avatar}</span>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{p.name}</span>
                 </button>
               );
@@ -125,10 +157,22 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
         </div>
 
         {selectedPlayer && confirmConsensus && (
-          <div className="surface-elevated" style={{ padding: 14, borderColor: 'var(--accent-crimson)', display: 'flex', gap: 10, alignItems: 'center' }}>
-            <AlertTriangle size={20} color="var(--accent-crimson)" />
-            <span style={{ fontSize: '0.88rem' }}>
-              Confirm elimination of <strong>{selectedPlayer.name}</strong>? This reveals their role immediately.
+          <div
+            role="alert"
+            className="surface-elevated"
+            style={{
+              padding: 14,
+              borderColor: 'var(--accent-crimson)',
+              background: 'var(--accent-crimson-dim)',
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center'
+            }}
+          >
+            <AlertTriangle size={20} color="var(--accent-crimson)" style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
+              {t.game.consensusConfirmPrefix} <strong>{selectedPlayer.name}</strong> —{' '}
+              {t.game.consensusConfirmSuffix}
             </span>
           </div>
         )}
@@ -142,6 +186,7 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
               disabled={!selectedTargetId}
               onClick={() => setConfirmConsensus(true)}
             >
+              <Vote size={18} />
               {t.game.confirmSuspect}
             </button>
           ) : (
@@ -152,7 +197,7 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
                 style={{ flex: 1 }}
                 onClick={() => setConfirmConsensus(false)}
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="button"
@@ -167,7 +212,7 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
                   onSubmitConsensus(selectedTargetId);
                 }}
               >
-                <Check size={18} /> Lock Elimination
+                <Check size={18} /> {t.game.lockElimination}
               </button>
             </>
           )}
@@ -176,7 +221,7 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
     );
   }
 
-  // SECRET PASS-AND-VOTE BALLOT
+  // 2. SECRET PASS-AND-VOTE BALLOT (individual dossier handoff + sealed selection)
   const currentVoter = session.players[round.currentVoterIndex];
   if (!currentVoter) return null;
 
@@ -187,26 +232,38 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
         style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 18, minHeight: '85dvh' }}
       >
         {isTieBreak && (
-          <div className="surface-card" style={{ width: '100%', borderColor: 'var(--accent-gold)', background: 'var(--accent-gold-dim)' }}>
+          <div
+            className="surface-card"
+            style={{ width: '100%', borderColor: 'var(--accent-gold-border)', background: 'var(--accent-gold-dim)' }}
+          >
             <Scale size={24} color="var(--accent-gold)" style={{ marginBottom: 6 }} />
             <h3 style={{ color: 'var(--accent-gold)', fontSize: '1.1rem' }}>{t.game.tieTitle}</h3>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
               {t.game.tieBody}
             </p>
           </div>
         )}
 
-        <div className="surface-card" style={{ width: '100%', padding: '30px 22px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-          <span className="pill-badge">
-            <Lock size={13} /> Ballot {round.currentVoterIndex + 1} of {session.players.length}
+        <div
+          className="surface-dossier"
+          style={{
+            width: '100%',
+            padding: '30px 22px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 14
+          }}
+        >
+          <span className="pill-badge pill-gold tabular-nums">
+            <Lock size={13} /> {t.game.ballotProgress} {round.currentVoterIndex + 1} {t.game.ofLabel}{' '}
+            {session.players.length}
           </span>
-          <div style={{ fontSize: '2.8rem' }}>{currentVoter.avatar}</div>
-          <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>
-            {t.game.passPhoneTo}
-          </div>
-          <h2 style={{ fontSize: '1.9rem', fontWeight: 800 }}>{currentVoter.name}</h2>
-          <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-            Cast your secret vote privately. Previous ballots are locked and hidden.
+          <div style={{ fontSize: '3.1rem', lineHeight: 1 }}>{currentVoter.avatar}</div>
+          <div className="section-kicker">{t.game.passPhoneTo}</div>
+          <h2 style={{ fontSize: 'clamp(1.7rem, 5.5vw, 2rem)', fontWeight: 800 }}>{currentVoter.name}</h2>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: 320 }}>
+            {t.game.secretBallotPrivacyHint}
           </p>
           <button
             type="button"
@@ -217,7 +274,8 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
               setVoterReady(true);
             }}
           >
-            Open My Secret Ballot
+            <Lock size={18} />
+            {t.game.openSecretBallot}
           </button>
         </div>
       </div>
@@ -226,52 +284,84 @@ const VotingTurnView: React.FC<VotingPhaseProps> = ({
 
   return (
     <div className="screen-container" style={{ gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className="pill-badge pill-crimson">
           <ShieldAlert size={14} /> {currentVoter.avatar} {currentVoter.name}
         </span>
-        {isTieBreak && <span className="pill-badge pill-gold">RUNOFF #{round.runoffRound}</span>}
+        <span className="pill-badge pill-gold">
+          <Lock size={13} />{' '}
+          {isTieBreak ? `${t.game.runoffBadge} #${round.runoffRound}` : t.game.secretBallotBadge}
+        </span>
       </div>
 
       {chaosDef && (round.chaosEvent === 'zero_imposters' || round.chaosEvent === 'all_imposters') && (
-        <div className="surface-elevated" style={{ padding: 12, borderColor: 'rgba(255,46,84,0.35)' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--accent-crimson)' }}>
+        <div
+          className="surface-elevated"
+          style={{ padding: 12, borderColor: 'var(--accent-crimson-border)', background: 'var(--accent-crimson-dim)' }}
+        >
+          <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--accent-crimson)' }}>
             {language === 'hi' ? chaosDef.nameHi : chaosDef.name}
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             {language === 'hi' ? chaosDef.ruleSummaryHi : chaosDef.ruleSummary}
           </div>
         </div>
       )}
 
-      <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="surface-dossier" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 style={{ fontSize: '1.25rem' }}>{t.game.whoSuspect}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))', gap: 10 }}>
           {eligiblePlayers.map((candidate) => {
             const isSelf = candidate.id === currentVoter.id;
+            const disabledSelf = isSelf && eligiblePlayers.length > 1;
             const selected = selectedTargetId === candidate.id;
             return (
               <button
                 key={candidate.id}
                 type="button"
-                disabled={isSelf && eligiblePlayers.length > 1}
+                aria-pressed={selected}
+                disabled={disabledSelf}
                 onClick={() => setSelectedTargetId(candidate.id)}
                 className="surface-elevated"
                 style={{
+                  position: 'relative',
+                  minHeight: 96,
                   padding: 14,
-                  cursor: isSelf && eligiblePlayers.length > 1 ? 'not-allowed' : 'pointer',
-                  opacity: isSelf && eligiblePlayers.length > 1 ? 0.4 : 1,
+                  cursor: disabledSelf ? 'not-allowed' : 'pointer',
+                  opacity: disabledSelf ? 0.42 : 1,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: 6,
+                  borderWidth: selected ? 2 : 1,
                   borderColor: selected ? 'var(--accent-crimson)' : 'var(--border-subtle)',
                   background: selected ? 'var(--accent-crimson-dim)' : undefined
                 }}
               >
-                <span style={{ fontSize: '1.9rem' }}>{candidate.avatar}</span>
+                {selected && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      background: 'var(--accent-crimson)',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <Check size={14} />
+                  </span>
+                )}
+                <span style={{ fontSize: '2rem', lineHeight: 1 }}>{candidate.avatar}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {candidate.name} {isSelf ? '(You)' : ''}
+                  {candidate.name} {isSelf ? t.game.youTag : ''}
                 </span>
               </button>
             );
